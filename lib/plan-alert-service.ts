@@ -1,3 +1,4 @@
+import { priceAlertsEnabled } from '@/lib/tracker-maintenance'
 import { db } from '@/lib/db'
 import { priceAlert, trade, tradeTarget } from '@/lib/db/schema'
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
@@ -42,6 +43,7 @@ export async function createPlanAlertsForUser(
   // Belangloses zu melden. Beim AKTIVIEREN kommen Stop und Ziele dazu.
   opts?: { kinds?: AlertKind[] },
 ): Promise<{ created: number }> {
+  if (!priceAlertsEnabled()) return { created: 0 }
   const [t] = await db
     .select()
     .from(trade)

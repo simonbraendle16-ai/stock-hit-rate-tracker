@@ -1,8 +1,6 @@
-﻿# Phase 4: hourly active-trade market data; no demo, broker or alert execution.
+# Manual market data maintenance.
 name: Active trade market data
 on:
-  schedule:
-    - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +22,7 @@ jobs:
             if [ "$phase" != main ]; then sleep 65; fi
             transport=0
             http=$(curl --silent --show-error --max-time 65 --write-out '%{http_code}' \
-              --output report.json --header "Authorization: Bearer $CRON_SECRET" \
+              --output report.json --header "Authorization: Bearer $CRON_SECRET" --header "X-Tracker-Run-Origin: manual" \
               "$APP_URL/api/cron/collect-candles?phase=$phase") || transport=$?
             echo "phase=$phase http=$http transport=$transport"
             if [ "$transport" -ne 0 ]; then exit 1; fi

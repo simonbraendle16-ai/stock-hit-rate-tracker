@@ -1,78 +1,64 @@
 import Link from 'next/link'
-import { Activity, BarChart3, Repeat, Ruler } from 'lucide-react'
 
-// Etappe 14, Abschnitt 5: Gliederung der Auswertungsseite.
-//
-// WARUM
-// Über die Etappen 5–13 ist `/tracking` zu einer Säule aus einem Dutzend Panels
-// gewachsen — Equity, Bot-Zwilling, MAE/MFE, Monte-Carlo, Setups, Zeit, Zustand,
-// Depots, Instrumente. Jedes einzelne ist begründet, zusammen beantworten sie
-// aber die Frage „wo schaue ich jetzt hin?" nicht mehr. Man scrollt, statt zu
-// lesen.
-//
-// Die Gliederung ist rein visuell: **keine Kennzahl wird angefasst**, nichts
-// verschwindet, nichts wird zusammengefasst. Es kommen nur drei Überschriften
-// und drei Sprungmarken dazu.
-//
-// Die drei Fragen dahinter, in dieser Reihenfolge:
-//   Ergebnis — was ist herausgekommen?
-//   Prozess  — wie bin ich damit umgegangen?     (der Douglas-Kern)
-//   Muster   — was zeigt sich über viele Trades?
-//
-// Ergebnis steht zuerst, weil man es ohnehin zuerst sucht; direkt danach kommt
-// der Prozess, der in dieser App die eigentliche Aussage trägt.
-
-export const TRACKING_SECTIONS = [
-  { id: 'fibonacci', label: 'Fibonacci', hint: 'Wie tief korrigieren die Wellen?', icon: Ruler },
-  { id: 'ergebnis', label: 'Ergebnis', hint: 'Was ist herausgekommen?', icon: BarChart3 },
-  { id: 'prozess', label: 'Prozess', hint: 'Wie bin ich damit umgegangen?', icon: Activity },
-  { id: 'muster', label: 'Muster', hint: 'Was zeigt sich über viele Trades?', icon: Repeat },
+const mainViews = [
+  { id: 'ergebnis', label: 'Ergebnis und Planabweichungen' },
+  { id: 'fibonacci', label: 'Wellenstatistik' },
+  { id: 'setup', label: 'Setup-Vergleich' },
 ] as const
 
-/** Die Sprungleiste unter dem Seitenkopf. Reine Links — kein Client-Zustand. */
-export function TrackingNav() {
+const moreViews = [
+  { id: 'prozess', label: 'Bot-Vergleich und Kursabweichungen' },
+  { id: 'stimmung', label: 'Stimmung' },
+  { id: 'monte-carlo', label: 'Monte Carlo' },
+  { id: 'muster', label: 'Zeitmuster' },
+  { id: 'depots', label: 'Depot-Vergleich' },
+  { id: 'zonen', label: 'Zonen-Trefferquote' },
+  { id: 'instrumente', label: 'Instrumente' },
+  { id: 'analyse', label: 'Analyse und Umsetzung' },
+] as const
+
+const views = [...mainViews, ...moreViews]
+type View = (typeof views)[number]
+export type TrackingView = View['id']
+
+export function trackingView(value: string | string[] | undefined): TrackingView {
+  return views.find(view => view.id === value)?.id ?? 'ergebnis'
+}
+
+function ViewLink({ view, current }: { view: View; current: TrackingView }) {
   return (
-    <nav className="mt-4 flex flex-wrap gap-2">
-      {TRACKING_SECTIONS.map(({ id, label, hint, icon: Icon }) => (
-        <Link
-          key={id}
-          href={`#${id}`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/40 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-          title={hint}
-        >
-          <Icon className="size-3" />
-          {label}
-        </Link>
-      ))}
+    <Link
+      href={view.id === 'ergebnis' ? '/tracking' : '/tracking?ansicht=' + view.id}
+      prefetch={false}
+      aria-current={current === view.id ? 'page' : undefined}
+      className="rounded-lg border border-border bg-background/40 px-3 py-1.5 text-sm transition-colors hover:border-primary/40 aria-[current=page]:border-primary aria-[current=page]:text-primary"
+    >
+      {view.label}
+    </Link>
+  )
+}
+
+export function TrackingNav({ current }: { current: TrackingView }) {
+  return (
+    <nav className="mt-4 space-y-3" aria-label="Auswertungen">
+      <div className="flex flex-wrap gap-2">
+        {mainViews.map(view => <ViewLink key={view.id} view={view} current={current} />)}
+      </div>
+      <details open={moreViews.some(view => view.id === current)}>
+        <summary className="cursor-pointer text-sm text-muted-foreground">Weitere Auswertungen</summary>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {moreViews.map(view => <ViewLink key={view.id} view={view} current={current} />)}
+        </div>
+      </details>
     </nav>
   )
 }
 
-/**
- * Überschrift eines Abschnitts, zugleich Sprungziel.
- *
- * `scroll-mt-40`: Ohne Abstand landet die Überschrift beim Springen unter der
- * Kopfzeile und man sieht mitten im ersten Panel.
- */
-export function TrackingSection({
-  id,
-  children,
-}: {
-  id: (typeof TRACKING_SECTIONS)[number]['id']
-  children: React.ReactNode
-}) {
-  const section = TRACKING_SECTIONS.find((s) => s.id === id)!
-  const Icon = section.icon
+export function TrackingSection({ id, children }: { id: TrackingView; children: React.ReactNode }) {
   return (
-    <div id={id} className="mt-8 scroll-mt-40 border-t border-border/60 pt-6">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="flex items-center gap-2 font-heading text-lg font-semibold tracking-tight text-foreground">
-          <Icon className="size-4 text-primary" />
-          {section.label}
-        </h3>
-        <p className="font-mono text-[11px] text-muted-foreground">{section.hint}</p>
-      </div>
+    <section id={id} className="mt-8 space-y-4 border-t border-border/60 pt-6">
+      <h3 className="text-lg font-semibold">{views.find(view => view.id === id)?.label}</h3>
       {children}
-    </div>
+    </section>
   )
 }

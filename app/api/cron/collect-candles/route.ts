@@ -1,3 +1,4 @@
+import { automaticTrackerJobsEnabled, manualTrackerJob } from '@/lib/tracker-maintenance'
 import { runCandleCollect, type CollectPhase } from '@/lib/market-data/candle-collect'
 import { NextRequest, NextResponse } from 'next/server'
 import { marketCronAuthorized } from '@/lib/market-data/market-cron-auth'
@@ -27,12 +28,17 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Nicht berechtigt.' }, { status: 401 })
   }
 
+  const manual = manualTrackerJob(req) && marketCronAuthorized(header, req.nextUrl.pathname, { CRON_SECRET: secret })
+  if (!manual && !automaticTrackerJobsEnabled()) {
+    return NextResponse.json({ ok: true, ran: false, complete: false, skipped: 'disabled', seriesFailed: 0 })
+  }
+
   try {
     const phase = req.nextUrl.searchParams.get('phase')
     if (phase !== null && !['main', 'limited-1', 'limited-2'].includes(phase)) {
       return NextResponse.json({ ok: false, error: 'Ungültige Sammelphase.' }, { status: 400 })
     }
-    const report = await runCandleCollect({ trigger: 'cron', ...(phase ? { phase: phase as CollectPhase } : {}) })
+    const report = await runCandleCollect({ trigger: manual ? 'manual' : 'cron', ...(phase ? { phase: phase as CollectPhase } : {}) })
 
     // Partial failures remain visible to the scheduler; stored history stays available.
     return NextResponse.json({

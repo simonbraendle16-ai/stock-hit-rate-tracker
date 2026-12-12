@@ -1,3 +1,4 @@
+import { priceAlertsEnabled } from '@/lib/tracker-maintenance'
 import { TradeReview } from '@/components/trade-review'
 import { importedExecution } from '@/lib/execution-import'
 import { ExecutionCorrection } from '@/components/execution-correction'
@@ -82,12 +83,9 @@ export default async function TradeDetailPage({
           <ArrowLeft className="size-3" /> Zurück
         </Link>
 
-        {/* Etappe 14: Ob dieser Trade sich meldet, steht oben und nicht in einem
-            Dialog — es ist eine Eigenschaft des Trades, keine Wahl im Moment
-            des Aktivierens. */}
-        <div className="mb-3 flex items-center gap-2">
-          <TradeAlertsToggle tradeId={t.id} enabled={t.alertsEnabled} status={t.status} />
-          {t.status === 'geplant' && t.alertsEnabled && (
+        {(t.status === 'geplant' || priceAlertsEnabled()) && <div className="mb-3 flex items-center gap-2">
+          {priceAlertsEnabled() && <TradeAlertsToggle tradeId={t.id} enabled={t.alertsEnabled} status={t.status} />}
+          {t.status === 'geplant' && (
             <Link
               href={`/trades/${t.id}/einstieg`}
               className="inline-flex items-center gap-1.5 rounded border border-border px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
@@ -95,7 +93,7 @@ export default async function TradeDetailPage({
               Einstiegs-Ansicht
             </Link>
           )}
-        </div>
+        </div>}
 
         <div className="grid grid-cols-1 gap-4">
           <TradeCard

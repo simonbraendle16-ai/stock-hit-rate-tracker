@@ -650,7 +650,6 @@ export function ActivateDialog({
   onDone: () => void
 }) {
   const [mood, setMood] = useState<MoodDraft>(emptyMoodDraft)
-  const [withAlerts, setWithAlerts] = useState(true)
   const [busy, setBusy] = useState(false)
   const activationTrade = useRef<number | null>(null)
   const [activationVersion, setActivationVersion] = useState(trade.version)
@@ -662,7 +661,6 @@ export function ActivateDialog({
       activationTrade.current = trade.id
       setActivationVersion(trade.version)
       setMood(emptyMoodDraft())
-      setWithAlerts(true)
     }
   }, [open, trade.id, trade.version])
 
@@ -677,7 +675,6 @@ export function ActivateDialog({
     setBusy(true)
     try {
       const { revengeWarning, alertsCreated, deckungsHinweis } = await activateTrade(trade.id, mood, {
-        createPlanAlerts: withAlerts,
         expectedVersion: activationVersion,
       })
       toast.success('Trade aktiviert.')
@@ -724,25 +721,6 @@ export function ActivateDialog({
         </DialogHeader>
 
         <MoodCheck value={mood} onChange={setMood} phase="entry" disabled={busy} />
-
-        {/* Etappe 14: Der Einstiegs-Wecker steht schon seit dem Anlegen; hier
-            kommen Stop und Ziele dazu — die Punkte, an denen es bei einer
-            LAUFENDEN Position etwas zu tun gibt. */}
-        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3">
-          <input
-            type="checkbox"
-            checked={withAlerts}
-            disabled={busy}
-            onChange={(e) => setWithAlerts(e.target.checked)}
-            className="mt-0.5 accent-[var(--primary)]"
-          />
-          <span className="font-mono text-[11px] text-foreground">
-            Wecker für Stop und Ziel setzen — Meldung, sobald einer erreicht wird.
-            <span className="mt-0.5 block text-muted-foreground">
-              Setzen und weggehen, statt am Chart zu kleben.
-            </span>
-          </span>
-        </label>
 
         <DialogFooter>
           <Button

@@ -1,3 +1,5 @@
+import { priceAlertsEnabled } from '@/lib/tracker-maintenance'
+import { PriceAlertCleanup } from '@/components/price-alert-cleanup'
 import { auth } from '@/lib/auth'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -21,7 +23,7 @@ export default async function SettingsPage() {
     listCashflows(),
     getScopeContext(),
     getPortfolioUsage(),
-    getNotifyStatus(),
+    priceAlertsEnabled() ? getNotifyStatus() : null,
   ])
 
   return (
@@ -42,11 +44,8 @@ export default async function SettingsPage() {
           <span className="mt-2 block font-heading text-lg font-semibold text-foreground">Persönliche API-Schlüssel →</span>
           <span className="note mt-1 block">Zugriff für deinen Trading-Assistenten verwalten.</span>
         </Link>
-        {/* Etappe 14: steht bewusst weit oben. Ob die App sich meldet, entscheidet
-            darüber, ob ein geplanter Trade überhaupt stattfindet — das ist
-            wichtiger als jede Gebühreneinstellung darunter. */}
         <div className="mt-5">
-          <NotifyPanel initial={notify} />
+          {notify ? <NotifyPanel initial={notify} /> : <PriceAlertCleanup />}
         </div>
         {/* Startkapital und Gebühren stehen seit Etappe 12 hier, am Depot —
             nicht mehr kontoweit oben. */}

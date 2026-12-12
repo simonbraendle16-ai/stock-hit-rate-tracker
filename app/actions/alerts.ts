@@ -8,11 +8,12 @@
 // Konstanten kommen ebenfalls von dort — eine 'use server'-Datei darf keine
 // exportieren.
 
+import { priceAlertsEnabled } from '@/lib/tracker-maintenance'
 import { createPlanAlertsForUser } from '@/lib/plan-alert-service'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { priceAlert, trade, tradeTarget } from '@/lib/db/schema'
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { getCachedQuote } from '@/lib/market-data/quote'
@@ -99,6 +100,7 @@ async function tryQuote(symbol: string, market: Market) {
  */
 export async function createAlert(input: CreateAlertInput): Promise<AlertView> {
   const userId = await getUserId()
+  if (!priceAlertsEnabled()) throw new Error('Kursalarme sind deaktiviert.')
   const ticker = normalizeSymbol(input.ticker)
   const market = normalizeMarket(input.market)
 
@@ -194,6 +196,7 @@ export async function setTradeAlertsEnabled(
   enabled: boolean,
 ): Promise<{ created: number; removed: number }> {
   const userId = await getUserId()
+  if (enabled && !priceAlertsEnabled()) throw new Error('Kursalarme sind deaktiviert.')
   const [t] = await db
     .select()
     .from(trade)
@@ -255,6 +258,7 @@ export async function createMissingPlanAlerts(): Promise<{
   created: number
 }> {
   const userId = await getUserId()
+  if (!priceAlertsEnabled()) return { trades: 0, created: 0 }
   const offen = await db
     .select({ id: trade.id, status: trade.status })
     .from(trade)
@@ -301,7 +305,11 @@ export async function listAlerts(): Promise<AlertView[]> {
   const rows = await db
     .select()
     .from(priceAlert)
-    .where(and(eq(priceAlert.userId, userId), eq(priceAlert.active, true)))
+    .where(and(
+      eq(priceAlert.userId, userId),
+      eq(priceAlert.active, true),
+      ...(priceAlertsEnabled() ? [] : [eq(priceAlert.kind, 'ziel'), isNotNull(priceAlert.triggeredAt)]),
+    ))
     .orderBy(desc(priceAlert.triggeredAt), desc(priceAlert.createdAt))
   return rows.map(toView)
 }
@@ -326,6 +334,7 @@ export async function listAlerts(): Promise<AlertView[]> {
  */
 export async function checkAlerts(): Promise<AlertView[]> {
   const userId = await getUserId()
+  if (!priceAlertsEnabled()) return []
   const report = await runAlertCheck({ userId, trigger: 'client', notify: false })
   if (report.triggeredIds.length === 0) return []
 
@@ -357,4 +366,22 @@ export async function deleteAlert(id: number): Promise<void> {
     .delete(priceAlert)
     .where(and(eq(priceAlert.id, id), eq(priceAlert.userId, userId)))
   revalidatePath('/')
+}
+
+/** Retire pending alarms for the signed-in account; triggered events are history. */
+export async function removePendingPriceAlerts(): Promise<{ removed: number }> {
+  const userId = await getUserId()
+  if (priceAlertsEnabled()) throw new Error('Kursalarme zuerst deaktivieren.')
+  const removed = await db.transaction(async tx => {
+    await tx.update(trade).set({ alertsEnabled: false })
+      .where(and(eq(trade.userId, userId), eq(trade.alertsEnabled, true)))
+    const rows = await tx.delete(priceAlert)
+      .where(and(eq(priceAlert.userId, userId), isNull(priceAlert.triggeredAt)))
+      .returning({ id: priceAlert.id })
+    return rows.length
+  })
+  revalidatePath('/')
+  revalidatePath('/trades')
+  revalidatePath('/trades/[id]', 'page')
+  return { removed }
 }

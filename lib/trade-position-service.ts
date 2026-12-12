@@ -1,3 +1,4 @@
+import { priceAlertsEnabled } from '@/lib/tracker-maintenance'
 import { invalidateTradeAnalysis } from '@/lib/invalidate-trade-analysis'
 import { requireFrozenFxRate, portfolioCurrency } from '@/lib/money-currency'
 import { TradeInputError } from '@/lib/trade-input-error'
@@ -594,7 +595,7 @@ export async function activateTradeForUser(
   // Übersteuerung für diesen einen Vorgang; ob dauerhaft geweckt wird,
   // entscheidet `trade.alertsEnabled` (geprüft in `createPlanAlerts`).
   let alertsCreated = 0
-  if (opts?.createPlanAlerts !== false) {
+  if (priceAlertsEnabled() && opts?.createPlanAlerts !== false) {
     try {
       const { created } = await createPlanAlertsForUser(userId, id, { kinds: ['stop', 'ziel'] })
       alertsCreated = created
@@ -942,6 +943,7 @@ async function syncPlanAlertsAfterEdit(
   tradeId: number,
   changed: { entryChanged: boolean; exitChanged: boolean },
 ): Promise<void> {
+  if (!priceAlertsEnabled()) return
   const kinds: AlertKind[] = []
   if (changed.entryChanged) kinds.push('einstieg')
   if (changed.exitChanged) kinds.push('stop', 'ziel')

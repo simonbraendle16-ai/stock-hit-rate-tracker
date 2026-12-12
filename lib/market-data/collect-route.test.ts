@@ -8,6 +8,7 @@ import { GET as compatibilityGET } from '@/app/api/cron/sync-symbols/route'
 const request = (token = 'isolated') => new NextRequest('http://localhost/api/cron/collect-candles?force=1', { headers: { authorization: `Bearer ${token}` } })
 afterEach(() => { vi.unstubAllEnvs(); state.collect.mockReset() })
 it('accepts a scoped key only at the collector, not at the compatibility entry', async () => {
+  vi.stubEnv('TRACKER_AUTOMATIC_JOBS', '1')
   vi.stubEnv('CRON_SECRET', 'isolated')
   vi.stubEnv('MARKET_SCHEDULER_KEY', 'synthetic-scoped')
   state.collect.mockResolvedValue({ ran: false, error: null, seriesFailed: 0, seriesDeferred: 0 })
@@ -17,6 +18,7 @@ it('accepts a scoped key only at the collector, not at the compatibility entry',
   expect(state.collect).toHaveBeenCalledTimes(1)
 })
 it('allows only the fixed authenticated limited-source phases', async () => {
+  vi.stubEnv('TRACKER_AUTOMATIC_JOBS', '1')
   vi.stubEnv('CRON_SECRET', 'isolated')
   const phaseRequest = (phase: string) => new NextRequest(`http://localhost/api/cron/collect-candles?phase=${phase}`, { headers: { authorization: 'Bearer isolated' } })
   expect((await GET(phaseRequest('anything'))).status).toBe(400)
@@ -26,6 +28,7 @@ it('allows only the fixed authenticated limited-source phases', async () => {
   expect(state.collect).toHaveBeenCalledExactlyOnceWith({ trigger: 'cron', phase: 'limited-1' })
 })
 it('authenticates both entries, ignores force bypass, and exposes partial/provider errors', async () => {
+  vi.stubEnv('TRACKER_AUTOMATIC_JOBS', '1')
   vi.stubEnv('CRON_SECRET', 'isolated')
   expect((await GET(request('wrong'))).status).toBe(401)
   expect(state.collect).not.toHaveBeenCalled()
@@ -40,6 +43,7 @@ it('authenticates both entries, ignores force bypass, and exposes partial/provid
   expect(failed.status).toBe(503); expect(JSON.stringify(await failed.json())).not.toContain('private')
 })
 it('distinguishes deferred, claimed, completed and actual failed work in the HTTP report', async () => {
+  vi.stubEnv('TRACKER_AUTOMATIC_JOBS', '1')
   vi.stubEnv('CRON_SECRET','isolated')
   for(const outcome of ['deferred','claimed','complete','failed']) {
     const failed=outcome==='failed',complete=outcome==='complete'
@@ -56,4 +60,19 @@ it('prepares an hourly server schedule outside executable workflows, without bro
   expect(template).toContain("cron: '17 * * * *'")
   expect(template).toContain('/api/cron/collect-candles')
   expect(template).not.toMatch(/demo-fills|check-alerts|broker|schedule-task/i)
+})
+
+it('skips old scheduler traffic and requires the general secret for an explicit manual run', async () => {
+  vi.stubEnv('TRACKER_AUTOMATIC_JOBS', undefined)
+  vi.stubEnv('CRON_SECRET', 'isolated')
+  vi.stubEnv('MARKET_SCHEDULER_KEY', 'synthetic-scoped')
+  const manual = (token: string) => new NextRequest('http://localhost/api/cron/collect-candles', {
+    headers: { authorization: 'Bearer ' + token, 'x-tracker-run-origin': 'manual' },
+  })
+  expect(await (await GET(request())).json()).toMatchObject({ ran: false, skipped: 'disabled' })
+  expect(await (await GET(manual('synthetic-scoped'))).json()).toMatchObject({ ran: false, skipped: 'disabled' })
+  expect(state.collect).not.toHaveBeenCalled()
+  state.collect.mockResolvedValue({ ran: true, error: null, seriesFailed: 0 })
+  expect((await GET(manual('isolated'))).status).toBe(200)
+  expect(state.collect).toHaveBeenCalledExactlyOnceWith({ trigger: 'manual' })
 })

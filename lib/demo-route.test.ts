@@ -6,11 +6,17 @@ import { GET } from '@/app/api/cron/demo-fills/route'
 const originalSecret = process.env.CRON_SECRET
 const report = () => ({ ran: true, error: null, unvollstaendig: [], ohneKerzen: [], ausstehend: [] })
 const request = (token?: string, force = false) => new NextRequest(`http://localhost/api/cron/demo-fills${force ? '?force=1' : ''}`, {
-  headers: token ? { authorization: `Bearer ${token}` } : {},
+  headers: token ? { authorization: `Bearer ${token}`, 'x-tracker-run-origin': 'manual' } : {},
 })
 beforeEach(() => { process.env.CRON_SECRET = 'test-only-secret'; scheduled.mockReset().mockResolvedValue(report()) })
-afterEach(() => { if (originalSecret == null) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = originalSecret })
+afterEach(() => { vi.unstubAllEnvs(); if (originalSecret == null) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = originalSecret })
 describe('Geschützter Hintergrund-Endpunkt', () => {
+  it('überspringt den alten Zeitgeber vor dem fachlichen Lauf', async () => {
+    vi.stubEnv('TRACKER_AUTOMATIC_JOBS', undefined)
+    const r = await GET(new NextRequest('http://localhost/api/cron/demo-fills', { headers: { authorization: 'Bearer test-only-secret' } }))
+    expect(await r.json()).toMatchObject({ ran: false, skipped: 'disabled' })
+    expect(scheduled).not.toHaveBeenCalled()
+  })
   it('startet ohne eingerichtetes Geheimnis keine Ausführung', async () => {
     delete process.env.CRON_SECRET
     expect((await GET(request())).status).toBe(500)

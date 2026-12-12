@@ -1,3 +1,4 @@
+import { priceAlertsEnabled } from '@/lib/tracker-maintenance'
 import { TradeInputError } from '@/lib/trade-input-error'
 import { readPlanFxSnapshot } from '@/lib/fx-service'
 import { normalizePlanContext, planGaps } from '@/lib/plan-context'
@@ -593,6 +594,7 @@ export async function createTradeForUser(
       .insert(trade)
       .values({
         userId,
+        alertsEnabled: priceAlertsEnabled(),
         externalRequestKey: apiRequest?.key ?? null,
         externalRequestHash: apiRequest?.hash ?? null,
         externalSource: apiRequest?.source ?? null,

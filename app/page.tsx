@@ -1,3 +1,4 @@
+import { priceAlertsEnabled } from '@/lib/tracker-maintenance'
 import { WorkspaceOverview } from '@/components/workspace-overview'
 import { PendingTradeReviews } from '@/components/pending-trade-reviews'
 import { auth } from '@/lib/auth'
@@ -112,8 +113,8 @@ export default async function CockpitPage() {
 
         <WorkspaceOverview userId={session.user.id} tradeCount={trades.length} openCount={openPositions.length} scopeLabel={kontext.active?.name ?? "Alle Echtgeld-Depots"} />
         <SectionLabel>Stand</SectionLabel>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2">
+        <div className={priceAlertsEnabled() ? "grid grid-cols-1 gap-4 lg:grid-cols-3" : "grid"}>
+          <div className={priceAlertsEnabled() ? "lg:col-span-2" : undefined}>
             <DisciplineBar stats={stats} />
           </div>
           <div className="lg:col-span-1">
@@ -125,9 +126,7 @@ export default async function CockpitPage() {
           <CockpitStats stats={stats} />
         </div>
 
-        {/* Offene Positionen mit Live-Stand + Kurs-Alerts (Etappe 3). Der
-            AlertWatcher rendert nichts, prüft aber im Hintergrund. */}
-        <AlertWatcher />
+        {priceAlertsEnabled() && <AlertWatcher />}
         <SectionLabel className="mt-10">Im Markt</SectionLabel>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2">
@@ -176,6 +175,7 @@ export default async function CockpitPage() {
                         </Link>
                       </div>
                       <LivePosition
+                        priceAlertsAvailable={priceAlertsEnabled()}
                         t={t}
                         currency={kontext.currency}
                         events={ereignisseJeTrade.get(t.id)}
@@ -195,9 +195,9 @@ export default async function CockpitPage() {
               </div>
             )}
           </div>
-          <div className="lg:col-span-1">
+          {priceAlertsEnabled() && <div className="lg:col-span-1">
             <AlertsPanel alerts={alerts} />
-          </div>
+          </div>}
         </div>
 
         <SectionLabel className="mt-10">Prozess</SectionLabel>

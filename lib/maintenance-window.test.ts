@@ -19,6 +19,7 @@ it('accepts exactly four scheduled delivery windows per hour including delayed d
 it.each(['alerts','demo'])('%s skips outside windows without touching the activity database or business runner',async kind=>{
  vi.useFakeTimers();vi.setSystemTime(new Date('2026-11-05T10:05:30Z'))
  vi.stubEnv('ALERT_CRON_SECRET','synthetic');vi.stubEnv('DEMO_CYCLE_SECRET','synthetic')
+ vi.stubEnv('TRACKER_AUTOMATIC_JOBS','1');vi.stubEnv('TRACKER_PRICE_ALERTS','1')
  const get=kind==='alerts'?alertsGET:demoGET
  const request=(token:string)=>new NextRequest('http://localhost/api/cron/'+kind,{headers:{authorization:'Bearer '+token}})
  expect((await get(request('wrong'))).status).toBe(401)
@@ -29,6 +30,7 @@ it.each(['alerts','demo'])('%s skips outside windows without touching the activi
 it.each(['alerts','demo'])('%s keeps authenticated manual work immediate and admitted work behind its existing gate',async kind=>{
  vi.useFakeTimers();vi.setSystemTime(new Date('2026-11-05T10:05:30Z'))
  vi.stubEnv('ALERT_CRON_SECRET','synthetic');vi.stubEnv('DEMO_CYCLE_SECRET','synthetic')
+ vi.stubEnv('TRACKER_AUTOMATIC_JOBS','1');vi.stubEnv('TRACKER_PRICE_ALERTS','1')
  state.due.mockResolvedValue(true);state.alerts.mockResolvedValue({complete:true});state.demo.mockResolvedValue({accepted:true})
  const get=kind==='alerts'?alertsGET:demoGET
  const req=new NextRequest('http://localhost/api/cron/'+kind+(kind==='demo'?'?manual=1':''),{headers:{authorization:'Bearer synthetic',...(kind==='alerts'?{'x-alert-check-origin':'manual'}:{})}})
@@ -40,4 +42,12 @@ it.each(['alerts','demo'])('%s keeps authenticated manual work immediate and adm
  expect(await gated.json()).toMatchObject({ran:false,skipped:'inactive_interval'})
  expect(state.due).toHaveBeenCalledTimes(1)
  expect(kind==='alerts'?state.alerts:state.demo).toHaveBeenCalledTimes(1)
+})
+
+it.each([alertsGET, demoGET])('skips legacy scheduled calls with automation disabled', async get => {
+ vi.stubEnv('ALERT_CRON_SECRET','synthetic');vi.stubEnv('DEMO_CYCLE_SECRET','synthetic')
+ vi.stubEnv('TRACKER_AUTOMATIC_JOBS',undefined);vi.stubEnv('TRACKER_PRICE_ALERTS',undefined)
+ const response = await get(new NextRequest('http://localhost/api/cron/', {headers:{authorization:'Bearer synthetic'}}))
+ expect(await response.json()).toMatchObject({ran:false,skipped:'disabled'})
+ expect(state.due).not.toHaveBeenCalled();expect(state.alerts).not.toHaveBeenCalled();expect(state.demo).not.toHaveBeenCalled()
 })

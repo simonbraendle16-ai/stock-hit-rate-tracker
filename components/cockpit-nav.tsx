@@ -42,6 +42,7 @@ export function CockpitNav() {
           <Link
             key={href}
             href={href}
+            prefetch={href === '/tracking' ? false : undefined}
             data-active={active}
             aria-current={active ? 'page' : undefined}
             className={cn(

@@ -71,6 +71,7 @@ export function LivePosition({
   events,
   targets,
   triggeredTargetPrices,
+  priceAlertsAvailable = false,
 }: {
   t: TradeRow
   currency?: string
@@ -79,6 +80,7 @@ export function LivePosition({
   targets?: TradeTargetRow[]
   /** Kurse bereits ausgelöster `ziel`-Alerts — damit zählt auch ein verpasster Docht. */
   triggeredTargetPrices?: number[]
+  priceAlertsAvailable?: boolean
 }) {
   const router = useRouter()
   const [alertOpen, setAlertOpen] = useState(false)
@@ -183,19 +185,21 @@ export function LivePosition({
               {quoteTimeLabel(time)}
             </span>
           )}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setAlertOpen(true)}
-            // `relative z-20`: Im Cockpit liegt ein flächiger Link über der
-            // ganzen Box (Klick auf die Info öffnet den Trade). Die echten
-            // Bedienelemente müssen darüber bleiben, sonst navigiert der Knopf
-            // statt zu handeln. Auf der Trade-Seite gibt es kein Overlay — dort
-            // ist die Angabe wirkungslos.
-            className="relative z-20 h-6 gap-1 px-1.5 font-mono text-[10px] text-muted-foreground hover:text-primary"
-          >
-            <BellPlus className="size-3" /> Alert
-          </Button>
+          {priceAlertsAvailable && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setAlertOpen(true)}
+              // `relative z-20`: Im Cockpit liegt ein flächiger Link über der
+              // ganzen Box (Klick auf die Info öffnet den Trade). Die echten
+              // Bedienelemente müssen darüber bleiben, sonst navigiert der Knopf
+              // statt zu handeln. Auf der Trade-Seite gibt es kein Overlay — dort
+              // ist die Angabe wirkungslos.
+              className="relative z-20 h-6 gap-1 px-1.5 font-mono text-[10px] text-muted-foreground hover:text-primary"
+            >
+              <BellPlus className="size-3" /> Alert
+            </Button>
+          )}
         </div>
       </div>
 
@@ -428,15 +432,17 @@ export function LivePosition({
         </div>
       )}
 
-      <SetAlertDialog
-        open={alertOpen}
-        onOpenChange={setAlertOpen}
-        ticker={t.ticker}
-        market={t.market}
-        stockId={t.stockId}
-        tradeId={t.id}
-        currentPrice={price}
-      />
+      {priceAlertsAvailable && (
+        <SetAlertDialog
+          open={alertOpen}
+          onOpenChange={setAlertOpen}
+          ticker={t.ticker}
+          market={t.market}
+          stockId={t.stockId}
+          tradeId={t.id}
+          currentPrice={price}
+        />
+      )}
 
       {/* Dieselben Dialoge wie in der Teilziele-Karte. Der Kurs ist mit dem
           geplanten vorbelegt und bleibt korrigierbar — der tatsächliche Fill

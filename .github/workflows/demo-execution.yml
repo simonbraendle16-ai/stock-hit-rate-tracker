@@ -1,4 +1,4 @@
-name: Demo-Handel automatisch ausführen
+name: Demo-Verarbeitung manuell starten
 
 on:
   # Automatischer Zeitplan auf Wunsch deaktiviert (2026-10-27).
@@ -26,7 +26,7 @@ jobs:
         run: |
           code=$(curl --silent --show-error --location \
             --max-time 65 --output candles.json --write-out '%{http_code}' \
-            --header "Authorization: Bearer $CRON_SECRET" \
+            --header "Authorization: Bearer $CRON_SECRET" --header "X-Tracker-Run-Origin: manual" \
             "$APP_URL/api/cron/collect-candles")
           echo "Kerzensammler HTTP $code"
           if [ "$code" != "200" ]; then
@@ -49,7 +49,7 @@ jobs:
         run: |
           code=$(curl --silent --show-error --location \
             --max-time 65 --output demo.json --write-out '%{http_code}' \
-            --header "Authorization: Bearer $CRON_SECRET" \
+            --header "Authorization: Bearer $CRON_SECRET" --header "X-Tracker-Run-Origin: manual" \
             "$APP_URL/api/cron/demo-fills")
           echo "Demo HTTP $code"
           cat demo.json
