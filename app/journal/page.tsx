@@ -8,12 +8,15 @@ import { listInsights, listJournalEntries, listOwnTradesForJournal } from '@/app
 export default async function JournalPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tradeId?: string }>
+  searchParams: Promise<{ tradeId?: string, classic?: string }>
 }) {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/sign-in')
   const params = await searchParams
   const tradeId = params.tradeId && /^[1-9]\d*$/.test(params.tradeId) ? Number(params.tradeId) : undefined
+  if (process.env.JOURNAL_REFLECTION === '1' && params.classic !== '1' && params.tradeId === undefined) {
+    return <iframe title="Mein Journal" src="/journal-design/index.html" className="fixed inset-0 z-10 h-dvh w-full border-0 bg-black" />
+  }
   const [entries, insights, trades] = await Promise.all([
     listJournalEntries(),
     listInsights(),
