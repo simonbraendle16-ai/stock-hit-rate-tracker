@@ -33,9 +33,15 @@ import { AlertWatcher } from '@/components/alert-watcher'
 import { Button } from '@/components/ui/button'
 import { Plus, ArrowUpRight, ArrowDownRight, Waves } from 'lucide-react'
 
-export default async function CockpitPage() {
+export default async function CockpitPage({searchParams}: {
+  searchParams: Promise<{classic?: string}>
+}) {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/sign-in')
+
+  if ((await searchParams).classic !== '1') {
+    return <iframe title="The Trading Desk" src="/desk-home/index.html" className="fixed inset-0 z-10 h-dvh w-full border-0 bg-black" />
+  }
 
   const [stats, timeline, trades, settings, alerts, kontext] = await Promise.all([
     getDisciplineStats(),

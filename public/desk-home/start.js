@@ -1,0 +1,234 @@
+// Originalansicht mit aggregierten persönlichen Dokumentationszahlen.
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const weekday = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+  const total = values => values.reduce((a,b) => a+b, 0)
+  const clocks = [undefined,'Asia/Tokyo','Europe/London','America/New_York'].map(timeZone =>
+    new Intl.DateTimeFormat('de-DE',{timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))
+
+  class DeskOverview extends HTMLElement {
+    constructor() {
+      super()
+      this.attachShadow({mode:'open'}).append(document.querySelector('#overview').content.cloneNode(true))
+      this.find = selector => this.shadowRoot.querySelector(selector)
+      this.paused = reduced.matches
+      this.photos = [...this.shadowRoot.querySelectorAll('#photos img')]
+      this.find('#photos').classList.add('first-paint')
+      this.active = Math.floor(Math.random()*this.photos.length)
+      this.generation = 0
+    }
+
+    connectedCallback() {
+      if(this.ready) return
+      this.ready = true
+      this.setupPhotos()
+      this.setupClocks()
+      fetch('/desk-activity',{cache:'no-store'})
+        .then(response => response.ok ? response.json() : null)
+        .then(model => this.showMonth(model))
+        .catch(() => this.showMonth(null))
+      this.find('.down').onclick = e => { e.preventDefault(); this.jump('activity') }
+      document.addEventListener('visibilitychange',()=>this.refresh())
+      reduced.addEventListener('change',()=>{ if(reduced.matches) this.pause(true) })
+    }
+
+    jump(id) {
+      this.find('#'+id).scrollIntoView({behavior:reduced.matches?'instant':'smooth'})
+    }
+
+    refresh() {
+      clearTimeout(this.clockTimer)
+      clearTimeout(this.photoTimer)
+      if(this.hidden || document.hidden) return
+      this.tick()
+      if(!this.paused) this.photoTimer=setTimeout(()=>this.move(1),60000)
+    }
+
+    setupClocks() {
+      const cities = [...this.shadowRoot.querySelectorAll('#cities time')]
+      for(let n=0;n<=24;n+=3) {
+        const label=document.createElement('span')
+        label.style.left=n/24*100+'%'
+        label.textContent=String(n).padStart(2,'0')
+        this.find('#scale').append(label)
+      }
+      this.tick=()=>{
+        const now=new Date()
+        this.find('#here').textContent=clocks[0].format(now)+' · Ortszeit'
+        this.find('#needle').style.left=(now.getHours()*3600+now.getMinutes()*60+now.getSeconds())/864+'%'
+        cities.forEach((time,i)=>{ time.textContent=clocks[i+1].format(now) })
+        this.clockTimer=setTimeout(this.tick,1000-now.getMilliseconds())
+      }
+      this.refresh()
+    }
+
+    setupPhotos() {
+      const [prev,next,pause]=this.shadowRoot.querySelectorAll('#controls button')
+      prev.onclick=()=>this.move(-1)
+      next.onclick=()=>this.move(1)
+      pause.onclick=()=>this.pause(!this.paused)
+      this.photos.forEach((im,i)=>{im.alt=['Dom von Siena','Gotische Kathedrale','Alpen','Kreuzgang'][i]})
+      this.updatePauseLabel()
+      this.move(0)
+    }
+
+    updatePauseLabel() {
+      const button=this.find('#pause')
+      button.textContent=this.paused?'▷':'Ⅱ'
+      button.title=this.paused?'Bildwechsel starten':'Bildwechsel pausieren'
+      button.setAttribute('aria-label',button.title)
+    }
+
+    pause(paused) {
+      this.paused=paused
+      this.updatePauseLabel()
+      this.refresh()
+    }
+
+    async move(delta) {
+      const generation=++this.generation
+      const length=this.photos.length
+      clearTimeout(this.photoTimer)
+      this.active=(this.active+delta+length)%length
+      for(let n=0;n<length;n++){
+        const i=(this.active+n*(delta<0?-1:1)+length)%length
+        const photo=this.photos[i]
+        if(!photo.src) {
+          photo.fetchPriority='high'
+          photo.src=photo.dataset.later
+        }
+        try { await photo.decode() } catch {
+          if(generation!==this.generation) return
+          continue
+        }
+        if(generation!==this.generation) return
+        this.active=i
+        this.photos.forEach(img=>{
+          img.classList.toggle('on',img===photo)
+          img.setAttribute('aria-hidden',String(img!==photo))
+        })
+        if(this.find('#photos').classList.contains('first-paint')){
+          void photo.offsetWidth
+          this.find('#photos').classList.remove('first-paint')
+        }
+        this.refresh()
+        return
+      }
+      this.pause(true)
+      this.find('#photos').setAttribute('aria-label','Motive nicht verfügbar')
+    }
+
+    showMonth(model) {
+      const calendar=this.find('#calendar'),bars=this.find('#bars')
+      const note=this.find('#note'),metrics=this.find('#metrics')
+      const plot=this.find('#line')
+      const showUnavailable=()=>{
+        this.find('#activity .row span').textContent='–'
+        this.find('#review h3').textContent='Keine Monatsdaten'
+        metrics.textContent='Der Monatsrückblick ist nicht verfügbar.'
+        note.textContent='Die Monatsdaten konnten nicht geladen werden.'
+        plot.hidden=true
+      }
+      if(!model || !Array.isArray(model.counts) || !Array.isArray(model.labels)) return showUnavailable()
+      const {year,month,counts,labels}=model
+      const date=new Date(Date.UTC(year,month-1,1))
+      const length=new Date(Date.UTC(year,month,0)).getUTCDate()
+      if(!Number.isInteger(year)||!Number.isInteger(month)||month<1||month>12||
+         labels.length!==3||counts.length!==length||counts.some(row=>!Array.isArray(row)||row.length!==3||
+         row.some(n=>!Number.isSafeInteger(n)||n<0))) return showUnavailable()
+      const offset=(date.getUTCDay()+6)%7
+      const format=options=>date.toLocaleDateString('de-DE',{...options,timeZone:'UTC'})
+      const monthName=format({month:'long'}),caption=monthName+' '+year
+      this.find('#activity .row span').textContent=caption
+      this.find('#review h3').textContent=caption
+      const days=counts.map(total)
+      const values=labels.map((_,k)=>total(counts.map(row=>row[k])))
+      values.push(days.filter(Boolean).length)
+      const fields=[...labels,'aktive Tage']
+      for(const [k,value] of values.entries()) {
+        const cell=document.createElement('div'),num=document.createElement('b')
+        num.textContent=value+(k===3?' / '+length:'')
+        cell.append(num,fields[k]);metrics.append(cell)
+      }
+      const point=this.drawChart(days,format({month:'short'}))
+      const announce=(title,n)=>{
+        const strong=document.createElement('strong')
+        strong.textContent=title
+        note.replaceChildren(strong,' · '+n+(n===1?' Eintrag':' Einträge'))
+      }
+      note.setAttribute('aria-live','polite')
+      for(const day of weekday){
+        const el=document.createElement('span')
+        el.textContent=day;el.className='muted';calendar.append(el)
+      }
+      const byDay=Array(7).fill(0)
+      days.forEach((v,i)=>{
+        byDay[(offset+i)%7]+=v
+        const button=document.createElement('button')
+        if(!i)button.style.gridColumnStart=String(offset+1)
+        button.textContent=i+1
+        if(v)button.dataset.on=''
+        const title=(i+1)+'. '+monthName
+        button.title=v+(v===1?' Eintrag':' Einträge')
+        button.setAttribute('aria-label',title+', '+button.title)
+        button.onclick=()=>{
+          calendar.querySelector('.selected')?.classList.remove('selected')
+          button.classList.add('selected')
+          announce(title,v);point(i)
+          this.dispatchEvent(new CustomEvent('day-summary',{detail:{title:title+' '+year,labels,values:counts[i],sum:v}}))
+        }
+        calendar.append(button)
+      })
+      const scale=Math.min(12,178/Math.max(1,...byDay))
+      byDay.forEach((n,i)=>{
+        const button=document.createElement('button'),bar=document.createElement('i'),label=document.createElement('span')
+        bar.style.height=n*scale+'px';label.textContent=weekday[i]
+        button.append(String(n),bar,label)
+        button.onclick=()=>{
+          calendar.querySelector('.selected')?.classList.remove('selected')
+          announce(weekday[i]+' · '+monthName,n)
+        }
+        bars.append(button)
+      })
+    }
+
+    drawChart(days,month) {
+      const plot=this.find('#line'),detail=this.find('#detail')
+      let running=0,selected=days.length-1
+      const cumulative=days.map(v=>running+=v)
+      const maximum=Math.max(3,Math.ceil(running/3)*3)
+      const x=i=>36+(plot.clientWidth-52)*i/(days.length-1)
+      const y=v=>12+(plot.clientHeight-42)*(1-v/maximum)
+      const point=i=>{
+        selected=Math.max(0,Math.min(days.length-1,i))
+        detail.textContent=(selected+1)+'. '+month+' · +'+days[selected]+' am Tag · '+cumulative[selected]+' gesamt'
+        const dot=this.find('#dot')
+        if(!dot)return
+        dot.setAttribute('cx',x(selected))
+        dot.setAttribute('cy',y(cumulative[selected]))
+      }
+      const draw=()=>{
+        if(plot.clientWidth<60)return
+        const path='M'+cumulative.map((v,i)=>x(i)+' '+y(v)).join(' L')
+        const ticks=[0,6,13,20,days.length-1]
+        plot.innerHTML='<defs><linearGradient id="glow" x2="0" y2="1"><stop stop-color="var(--c1)" stop-opacity=".42"/><stop offset="1" stop-color="var(--c1)" stop-opacity=".015"/></linearGradient></defs>'+
+        [0,1,2,3].map(i=>'<text y="'+(y(i*maximum/3)+4)+'">'+i*maximum/3+'</text><path d="M36 '+y(i*maximum/3)+'H'+(plot.clientWidth-16)+'" stroke="#23292a"/>').join('')+
+        ticks.map(i=>'<text text-anchor="middle" x="'+x(i)+'" y="'+(plot.clientHeight-6)+'">'+(i+1)+'</text>').join('')+
+        '<path d="'+path+' V'+y(0)+' H36Z" fill="url(#glow)"/><path d="'+path+'" stroke="var(--c0)" fill="none" stroke-width="3"/><circle id="dot" r="5" stroke="#000" fill="var(--c0)"/>'
+        point(selected)
+      }
+      new ResizeObserver(draw).observe(plot)
+      plot.onpointermove=e=>point(Math.round((e.clientX-plot.getBoundingClientRect().left-36)*(days.length-1)/(plot.clientWidth-52)))
+      plot.onpointerleave=()=>point(days.length-1)
+      plot.onkeydown=e=>{
+        if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+          e.stopPropagation()
+          e.preventDefault()
+          point(selected+(e.key==='ArrowRight'?1:-1))
+        }
+      }
+      return point
+    }
+  }
+  customElements.define('desk-overview',DeskOverview)
+})()

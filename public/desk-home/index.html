@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; frame-src 'self' file: about:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>The Trading Desk</title><link rel="stylesheet" href="navigation.css"></head>
+<body>
+<aside id="rail">
+<button id="brand" aria-label="The Trading Desk – Startseite"><svg viewBox="0 0 100 90" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g class="stone"><path d="M5 84h90M10 78h80M14 72h72"/>
+<path d="M17 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M36 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M55 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M74 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M9 25h82L50 4 9 25zm16-4L50 9l25 12z"/></g>
+<path stroke="#000" stroke-width="7" d="M4 68Q22 64 35 51T56 47T93 28"/>
+<path class="curve" stroke-width="3.3" d="M4 68Q22 64 35 51T56 47T93 28"/></svg><span>The Trading Desk</span></button>
+<button id="search">Suche</button>
+<nav id="links" aria-label="Bereiche"></nav>
+<div class="lower">
+<button id="depot">Alle Depots</button>
+<button id="settings">Einstellungen</button>
+<button id="profile">Profil</button>
+<small>The Trading Desk</small></div></aside>
+<button id="toggle" aria-controls="rail" aria-label="Seitenleiste schließen"></button>
+<div id="stage">
+<template id="overview">
+<link rel="stylesheet" href="start.css">
+<main><header id="home"><div id="photos"><img alt="Dom von Siena" data-later="assets/images/siena.webp"><img alt="" data-later="assets/images/0-2.jpg"><img alt="" data-later="assets/images/0-3.jpg"><img alt="" data-later="assets/images/0-4.jpg"></div><div id="world"><div class="row"><span>Weltzeit</span><span id="here"></span></div><div id="scale"><i id="needle"></i></div><div id="cities"><div>Asien · Tokio<time></time></div><div>London<time></time></div><div>New York<time></time></div></div></div><a class="down" href="#activity" aria-label="Zur Aktivität"></a><div id="controls"><button aria-label="Vorheriges Bild">‹</button><button aria-label="Nächstes Bild">›</button><button id="pause" aria-label="Bildwechsel pausieren">Ⅱ</button></div></header>
+<section id="activity"><div class="row"><h2>Deine Aktivität</h2><span>Februar 2026</span></div><div id="metrics"></div><div class="row"><h3>Einträge im Monatsverlauf</h3><span id="detail"></span></div><svg id="line" tabindex="0" aria-label="Kumulierte Einträge, mit Pfeiltasten durch die Tage gehen"></svg></section>
+<div id="banner"><img loading="lazy" alt="Belvedere in Wien" src="assets/images/0-5.jpg"><h2>Monatsrückblick</h2></div>
+<section id="review"><div><h3>Februar 2026</h3><div id="calendar"></div></div><div><h3>Einträge nach Wochentag</h3><div id="bars"></div></div><p id="note">Wähle einen Tag im Kalender oder eine Säule für Details.</p></section></main>
+</template>
+<desk-overview></desk-overview>
+</div>
+<div id="loader" hidden role="status" aria-label="Ansicht wird geladen"><svg viewBox="0 0 100 90" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g class="stone"><path d="M5 84h90M10 78h80M14 72h72"/>
+<path d="M17 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M36 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M55 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M74 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M9 25h82L50 4 9 25zm16-4L50 9l25 12z"/></g>
+<path stroke="#000" stroke-width="7" d="M4 68Q22 64 35 51T56 47T93 28"/>
+<path class="curve" stroke-width="3.3" d="M4 68Q22 64 35 51T56 47T93 28"/></svg></div>
+<dialog id="panel" aria-labelledby="heading"><div class="top"><h2 id="heading"></h2><button id="close" aria-label="Schließen">×</button></div><div id="content"></div></dialog>
+
+<script src="start.js"></script>
+<script src="navigation.js"></script>
+</body></html>
