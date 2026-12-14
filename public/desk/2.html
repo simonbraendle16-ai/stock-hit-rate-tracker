@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Trading Desk</title><link rel="stylesheet" href="desk.css"></head>
+<body>
+<aside id="rail">
+<button id="brand" aria-label="The Trading Desk – Startseite"><svg viewBox="0 0 100 90" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g class="stone"><path d="M5 84h90M10 78h80M14 72h72"/>
+<path d="M17 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M36 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M55 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M74 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M9 25h82L50 4 9 25zm16-4L50 9l25 12z"/></g>
+<path stroke="#000" stroke-width="7" d="M4 68Q22 64 35 51T56 47T93 28"/>
+<path class="curve" stroke-width="3.3" d="M4 68Q22 64 35 51T56 47T93 28"/></svg><span>The Trading Desk</span></button>
+<button id="search">Suche</button>
+<nav id="links" aria-label="Bereiche"></nav>
+<div class="lower">
+<button id="depot">Alle Depots</button>
+<button id="settings">Einstellungen</button>
+<button id="profile">Profil</button>
+<small>Lokale Vorschau</small></div></aside>
+<button id="toggle" aria-controls="rail" aria-label="Seitenleiste schließen"></button>
+<main id="stage"></main>
+<div id="loader" hidden role="status" aria-label="Ansicht wird geladen"><svg viewBox="0 0 100 90" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g class="stone"><path d="M5 84h90M10 78h80M14 72h72"/>
+<path d="M17 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M36 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M55 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M74 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
+<path d="M9 25h82L50 4 9 25zm16-4L50 9l25 12z"/></g>
+<path stroke="#000" stroke-width="7" d="M4 68Q22 64 35 51T56 47T93 28"/>
+<path class="curve" stroke-width="3.3" d="M4 68Q22 64 35 51T56 47T93 28"/></svg></div>
+<dialog id="panel" aria-labelledby="heading"><div class="top"><h2 id="heading"></h2><button id="close" aria-label="Schließen">×</button></div><div id="content"></div></dialog>
+<script src="shell.js" data-page="2"></script>
+</body></html>

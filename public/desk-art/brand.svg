@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 90" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<g class="stone"><path d="M5 84h90M10 78h80M14 72h72"/>
-<path d="M17 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
-<path d="M36 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
-<path d="M55 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
-<path d="M74 68l1-34h7l1 34m-12-38h15m-14 3h13m-11 34h10m-5-29v26"/>
-<path d="M9 25h82L50 4 9 25zm16-4L50 9l25 12z"/></g>
-<path stroke="#000" stroke-width="7" d="M4 68Q22 64 35 51T56 47T93 28"/>
-<path class="curve" stroke-width="3.3" d="M4 68Q22 64 35 51T56 47T93 28"/></svg>

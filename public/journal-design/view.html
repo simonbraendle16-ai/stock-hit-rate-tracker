@@ -232,7 +232,7 @@ document.addEventListener('keydown',e=>{if(!editor.open&&!e.altKey&&!e.ctrlKey&&
 const moods=['Ruhig','Zuversichtlich','Unruhig','Erschöpft','Nachdenklich','Zufrieden','Unsicher','Andere'],topics=['Konzentration','Geduld','Erwartungen','Pausen','Selbstvertrauen','Routinen','Andere'],months='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
 for(const [id,list] of [['feeling',moods],['theme',topics]])for(const v of ['Ohne Angabe',...list])$('#'+id).add(new Option(v,v));
 const examples=parent.journalSamples;
-let own=[],demo=true,month=-1,offset=0,selectedEntry=null;
+let own=[],demo=false,month=-1,offset=0,selectedEntry=null;
 const year=new Date().getFullYear();
 function distribution(rows,key){const counts=new Map();for(const r of rows){const keyName=(key==='theme'?topics:moods).includes(r[key])?r[key]:'Ohne Angabe';counts.set(keyName,(counts.get(keyName)||0)+1)}return [...counts].sort((a,b)=>b[1]-a[1])}
 function render(){

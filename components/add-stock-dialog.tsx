@@ -19,9 +19,9 @@ import { addStock } from '@/app/actions/stocks'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
-export function AddStockDialog() {
+export function AddStockDialog({desk=false}:{desk?:boolean}={}) {
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(desk)
   const [name, setName] = useState('')
   const [ticker, setTicker] = useState('')
   const [market, setMarket] = useState('aktien')
@@ -41,7 +41,8 @@ export function AddStockDialog() {
       setChartUrl('')
       setSection('')
       setOpen(false)
-      router.refresh()
+      if(desk)location.replace('/watchlist')
+      else router.refresh()
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : 'Aktie konnte nicht angelegt werden.',
@@ -52,12 +53,12 @@ export function AddStockDialog() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>
+    <Dialog open={open} onOpenChange={value=>{setOpen(value);if(!value&&desk)location.replace('/watchlist')}}>
+      {!desk && <DialogTrigger render={<Button />}>
         <Plus className="size-4" />
         Aktie hinzufügen
-      </DialogTrigger>
-      <DialogContent>
+      </DialogTrigger>}
+      <DialogContent className={desk ? "rounded-3xl border-white/15 bg-[#05090a] text-white [--primary:#36ffe5] [--primary-foreground:#000]" : undefined}>
         <DialogHeader>
           <DialogTitle>Neue Aktie</DialogTitle>
           <DialogDescription>
