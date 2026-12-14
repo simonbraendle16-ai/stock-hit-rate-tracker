@@ -176,21 +176,27 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <div class="group quick"><button data-m="1">1 Monat</button><button data-m="3">3 Monate</button><button data-m="6">6 Monate</button><button data-m="12">Gesamt</button></div>
 <div class="group"><label>Von <input type="date" id="start" min="2026-01-01" max="2026-12-31" required></label><label>Bis <input type="date" id="end" min="2026-01-01" max="2026-12-31" required></label><button id="clear" title="Alle Depots und das ganze Jahr anzeigen">Zurücksetzen</button></div></div>
 <p role="alert" id="error"></p>
+<section id="history">
+<div class="title"><h2>Trefferquote im Verlauf</h2><strong id="overall"></strong></div>
+<p class="note" id="historyBasis"></p>
+<svg id="trend" role="img" aria-label="Kumulative Trefferquote von 0 bis 100 Prozent" viewBox="0 0 1000 160" preserveAspectRatio="none" style="width:100%;height:160px;color:var(--a)"></svg>
+<p class="note" id="historyPoint"></p>
+</section>
 <div class="stats" aria-live="polite"></div>
 <section id="plot"><div class="title"><h2>Gewinn und Verlust im Zeitverlauf</h2><output id="point"></output></div>
-<canvas tabindex="0" aria-label="Kumuliertes Ergebnis in Euro. Mit Pfeiltasten durch die Tage gehen."></canvas>
+<canvas tabindex="0" aria-label="Kumuliertes Ergebnis in Depotwährung. Mit Pfeiltasten durch die Tage gehen."></canvas>
 <p class="note">Abgeschlossene Ergebnisse ab Beginn der Auswahl · nach Gebühren, ohne Ein- und Auszahlungen</p></section>
 <section><div class="title"><h2>Monatsergebnisse</h2><span class="note">Monat auswählen, um den Zeitraum einzugrenzen</span></div>
 <div id="months"></div></section>
 <section id="breakdown">
-<div><h2>Trefferquote</h2>
-<div id="ratio"><div id="ring"><div><strong id="percent"></strong><small>Trefferquote</small></div></div><div id="numbers"></div></div>
+<div><h2>Gewinnquote der Trades</h2>
+<div id="ratio"><div id="ring"><div><strong id="percent"></strong><small>Gewinnquote</small></div></div><div id="numbers"></div></div>
 <p class="note" id="basis"></p></div>
 <div><h2>Gewinne und Verluste</h2><div id="totals"></div><p class="note">Die Balken zeigen die Beträge im Verhältnis zur größeren Summe.</p></div>
 </section>
 <section><div class="title"><h2>Depotstände</h2><span id="asof" class="note"></span></div>
 <table><thead><tr><th>Depot</th><th>Anfangsstand</th><th>Ein- und Auszahlungen</th><th>Ergebnis</th><th>Endstand</th></tr></thead><tbody></tbody></table>
-<details><summary>Wie werden die Werte berechnet?</summary><p>Alle Beträge sind fiktiv. Der Endstand entspricht dem Anfangsstand plus Einzahlungen abzüglich Auszahlungen zuzüglich des abgeschlossenen Ergebnisses. Offene Positionen sind nicht enthalten. Die Trefferquote zählt Gewinne im Verhältnis zu Gewinnen und Verlusten. Abschlüsse bei null stehen separat. Die Monatswerte enthalten nur Tage im gewählten Zeitraum.</p></details></section>
+<details><summary>Wie werden die Werte berechnet?</summary><p>Der Endstand entspricht dem Anfangsstand plus Einzahlungen abzüglich Auszahlungen zuzüglich des abgeschlossenen Ergebnisses. Offene Positionen sind nicht enthalten. Die Gewinnquote verwendet die dokumentierten Ergebnisse Gewinn und Verlust unabhängig vom Nettobetrag. Die historische Trefferquote berücksichtigt zusätzlich Prognosen, deren Zone erreicht wurde. Die Monatswerte enthalten nur Tage im gewählten Zeitraum.</p></details></section>
 <section class="title"><button type="button" class="note" onclick="window.top.location.assign('/tracking?ansicht=ergebnis')">Detailauswertungen und Export →</button></section>
 </main>
 <script>
@@ -220,6 +226,38 @@ $('#prev').onclick=()=>show(at-1)
 $('#pause').onclick=()=>{paused=!paused;show(at)}
 document.addEventListener('visibilitychange',()=>show(at))
 const firstPhoto=Math.floor(Math.random()*3);const photoList=document.querySelectorAll("img[data-later]");photoList[firstPhoto].src=photoList[firstPhoto].dataset.later;delete photoList[firstPhoto].dataset.later;show(firstPhoto);
+const historyData=parent.sessionData.summary.history
+const pct=v=>v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' %'
+function drawHistory({timeline,scope}){
+ const lastPoint=timeline.at(-1)
+ $('#overall').textContent=lastPoint?pct(lastPoint.hitRate):'–'
+ $('#historyBasis').textContent='Gesamter Zeitraum · Alle bewerteten Prognosen und entschiedene Trades der gespeicherten Auswahl „'+scope+'“. Die Filter für die Depotstatistik ändern diesen Verlauf nicht.'
+ const graph=$('#trend'),out=$('#historyPoint')
+ if(!lastPoint){graph.hidden=true;out.textContent='Noch keine bewerteten Fälle.';return}
+ const point=i=>[5+990*i/Math.max(1,timeline.length-1),155-1.5*timeline[i].hitRate]
+ const shape=document.createElementNS(graph.namespaceURI,'polyline')
+ shape.setAttribute('fill','none')
+ shape.setAttribute('stroke','currentColor')
+ shape.setAttribute('stroke-width','2')
+ shape.setAttribute('vector-effect','non-scaling-stroke')
+ shape.setAttribute('points',timeline.map((_,i)=>point(i).join(',')).join(' '))
+ const dot=document.createElementNS(graph.namespaceURI,'circle')
+ dot.setAttribute('r','5');dot.setAttribute('fill','currentColor')
+ graph.append(shape,dot)
+ let pos=timeline.length-1
+ function showPoint(i){
+  pos=Math.max(0,Math.min(timeline.length-1,i))
+  const p=timeline[pos],[x,y]=point(pos)
+  dot.setAttribute('cx',x);dot.setAttribute('cy',y)
+  out.textContent=p.label+' · '+p.correct+' richtig · '+p.wrong+' falsch · '+pct(p.hitRate)
+ }
+ graph.tabIndex=0
+ graph.onpointermove=e=>showPoint(Math.round((e.clientX-graph.getBoundingClientRect().left)/graph.clientWidth*(timeline.length-1)))
+ graph.onpointerleave=()=>showPoint(timeline.length-1)
+ graph.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();showPoint(pos+(e.key==='ArrowRight'?1:-1))}}
+ showPoint(pos)
+}
+drawHistory(historyData)
 const {accounts,groups:depotGroups,year:todayYear}=parent.sessionData.summary
 const years=[...new Set([todayYear,...accounts.flatMap(a=>a.changes.map(c=>Number(c.date.slice(0,4))))])].sort((a,b)=>b-a)
 const year=years.find(y=>y===Number(new URL(parent.location.href).searchParams.get('year')))||years.find(y=>accounts.some(a=>a.changes.some(c=>c.result!==null&&c.date.startsWith(y+'-'))))||todayYear
@@ -271,15 +309,18 @@ function render(){if(parent.activePage()===window)parent.setDepot(account.value)
  $('.kicker').textContent=(chosen[0]?.kind==='demo'?'Papiergeld · ':'')+year+(!available?' · Währung ungeklärt':'')+(incomplete?' · Ergebnis unvollständig':'')
  const rows=days.slice(a,b+1).map(d=>({...d,items:d.items.filter(x=>chosen.some(y=>y.name===x.name))}))
  const entries=rows.flatMap(d=>d.items).filter(x=>x.result!==null)
- const wins=entries.filter(x=>x.result>0).length,loss=entries.filter(x=>x.result<0).length
- const rate=wins+loss?(100*wins/(wins+loss)).toLocaleString('de-DE',{maximumFractionDigits:1})+' %':'–'
+ const decisions=chosen.flatMap(x=>x.outcomes).filter(x=>x.date>=start.value&&x.date<=end.value)
+ const wins=decisions.filter(x=>x.outcome==='gewinn').length,loss=decisions.filter(x=>x.outcome==='verlust').length
+ const neutral=decisions.filter(x=>x.outcome==='breakeven').length
+ const unclassified=decisions.length-wins-loss-neutral
+ const rate=wins+loss?pct(100*wins/(wins+loss)):"–"
  const row=(name,value)=>'<div class="line"><span>'+name+'</span><b>'+value+'</b></div>'
  const positive=sum(entries,x=>Math.max(0,x.result)),negative=sum(entries,x=>Math.min(0,x.result))
  const bar=n=>'<i style="width:'+100*Math.abs(n)/Math.max(1,positive,-negative)+'%"></i>'
  $('#percent').textContent=rate
  $('#ring').style.setProperty('--portion',100*wins/Math.max(1,wins+loss)+'%')
- $('#numbers').innerHTML=row('Abschlüsse',entries.length+unknown)+(unknown?row('Ohne Ergebnis',unknown):'')+row('Gewinne',wins)+row('Verluste',loss)+row('Neutral',entries.length-wins-loss)
- $('#basis').textContent=wins+loss?wins+' von '+(wins+loss)+' Abschlüssen mit Gewinn oder Verlust waren Gewinne.':entries.length?'Nur neutrale Abschlüsse. Keine Trefferquote.':unknown?'Kein berechenbares Ergebnis.':'Keine Abschlüsse in diesem Zeitraum.'
+ $('#numbers').innerHTML=row('Abschlüsse',decisions.length)+row('Gewinne',wins)+row('Verluste',loss)+row('Breakeven',neutral)+(unclassified?row('Nicht bewertet',unclassified):'')
+ $('#basis').textContent=(wins+loss?wins+' von '+(wins+loss)+' entschiedenen Trades sind als Gewinn dokumentiert.':'Keine entschiedenen Trades in der Auswahl.')+(unknown?' Für '+unknown+' Abschlüsse fehlt ein Geldbetrag.':'')
  $('#totals').innerHTML=row('Summe der Gewinne',money(positive,true))+bar(positive)+row('Summe der Verluste',money(negative,true))+bar(negative)+row('Ergebnis',money(positive+negative,true))
  const pnl=x=>x.result??0
  let net=0,total=0
@@ -295,7 +336,7 @@ function render(){if(parent.activePage()===window)parent.setDepot(account.value)
  return '<tr><td><button>'+acc.name.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</button></td>'+[incomplete?'–':money(opening),money(flow,true),money(profit,true),incomplete?'–':money(final)].map(n=>'<td>'+n+'</td>').join('')+'</tr>'
  }).join('')
  all('td button').forEach(el=>el.onclick=()=>{account.value=el.textContent;render();$('.controls').scrollIntoView()})
- $('.stats').innerHTML=[['Depotstand',incomplete?'–':money(total)],['Ergebnis',money(net,true)],['Trefferquote',rate],['Gewinne / Verluste',wins+' / '+loss],['Ohne Gewinn oder Verlust',entries.length-wins-loss]].map(([label,v],k)=>'<div><small>'+label+'</small><strong class="'+(k===1?'accent':'')+'">'+v+'</strong></div>').join('')
+ $('.stats').innerHTML=[['Depotstand',incomplete?'–':money(total)],['Ergebnis',money(net,true)],['Gewinnquote Trades',rate],['Gewinne / Verluste',wins+' / '+loss],['Ohne Entscheidung',neutral+unclassified]].map(([label,v],k)=>'<div><small>'+label+'</small><strong class="'+(k===1?'accent':'')+'">'+v+'</strong></div>').join('')
  const groups=Array.from(new Set(rows.map(d=>d.m))).map(m=>{const g=rows.filter(d=>d.m===m);return {a:g[0].i,b:g.at(-1).i,value:sum(g,d=>sum(d.items,pnl))}})
  const vals=groups.map(g=>g.value),hi=Math.max(0,...vals),lo=Math.min(0,...vals),scale=128/Math.max(1,hi-lo),zero=26+hi*scale
  const box=$('#months')
