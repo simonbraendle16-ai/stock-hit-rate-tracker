@@ -54,7 +54,7 @@ $('#settings').onclick=()=>{
   content.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',el===b))
  })
 }
-function applyTheme(){document.documentElement.style.setProperty('--a',themes[theme][1]);frame?.contentWindow.deskTheme(theme)}
+function applyTheme(){document.documentElement.style.setProperty('--a',themes[theme][1]);frame?.contentWindow?.deskTheme?.(theme)}
 
 window.tradeMark=function mark(symbol){
  const n=Array.from(symbol).reduce((a,c)=>a+c.codePointAt(0),0)%6+3

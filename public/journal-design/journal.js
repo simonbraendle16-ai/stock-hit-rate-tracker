@@ -54,7 +54,7 @@ $('#settings').onclick=()=>{
   content.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',el===b))
  })
 }
-function applyTheme(){document.documentElement.style.setProperty('--a',themes[theme][1]);frame?.contentWindow.deskTheme(theme)}
+function applyTheme(){document.documentElement.style.setProperty('--a',themes[theme][1]);frame?.contentWindow?.deskTheme?.(theme)}
 const moods=['Ruhig','Zuversichtlich','Unruhig','Erschöpft','Nachdenklich','Zufrieden','Unsicher','Andere'],topics=['Konzentration','Geduld','Erwartungen','Pausen','Selbstvertrauen','Routinen','Andere'],months='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
 const examples=[],lessons=['Wenn ich mir Zeit nehme, kann ich meine Gedanken besser sortieren.','Ich darf meine Meinung ändern, wenn ich etwas dazulerne.','Nach einem Spaziergang sehe ich klarer, was mich beschäftigt.','Es hilft mir, aufzuschreiben, was ich noch nicht weiß.','Ich muss nicht auf jede Frage sofort eine Antwort haben.','Ein ruhiger Anfang macht für mich einen Unterschied.'];
 [5,7,4,9,6,8,5,9,12,8,10,7].forEach((n,m)=>{for(let i=0;i<n;i++){let k=examples.length;examples.unshift({month:m,feeling:moods[[0,1,2,0,3,1,0,2,0,1][(k*7)%10]],theme:topics[[0,1,2,3,1,2,0,1,0,0][(k*3)%10]],lesson:i===0?lessons[m%6]:'',type:['Erkenntnis','Grundüberzeugung','Wichtiger Gedanke'][m%3]})}});
@@ -76,7 +76,7 @@ $('#links').onclick=e=>{
 }
 $('#brand').onclick=()=>visit('/')
 $('#profile').onclick=()=>visit('/settings')
-$('#depot').onclick=()=>visit('/journal?classic=1')
+$('#depot').onclick=()=>display('Alle Depots','<p>Das Journal zeigt deine persönlichen Einträge. Die Rückschau erreichst du über die Suche.</p>')
 $('#search').onclick=()=>visit('/journal/rueckblick')
 window.addEventListener('beforeunload',event=>{
  if(frame?.contentWindow?.deskDirty?.()){event.preventDefault();event.returnValue=true}
