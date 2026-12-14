@@ -233,7 +233,7 @@ const moods=['Ruhig','Zuversichtlich','Unruhig','Erschöpft','Nachdenklich','Zuf
 for(const [id,list] of [['feeling',moods],['theme',topics]])for(const v of ['Ohne Angabe',...list])$('#'+id).add(new Option(v,v));
 const examples=parent.journalSamples;
 let own=[],demo=false,month=-1,offset=0,selectedEntry=null;
-const year=new Date().getFullYear();
+let year=new Date().getFullYear();
 function distribution(rows,key){const counts=new Map();for(const r of rows){const keyName=(key==='theme'?topics:moods).includes(r[key])?r[key]:'Ohne Angabe';counts.set(keyName,(counts.get(keyName)||0)+1)}return [...counts].sort((a,b)=>b[1]-a[1])}
 function render(){
  const entries=demo?examples:own.filter(e=>e.year===year),data=entries.filter(e=>month<0||month===e.month),n=data.length;
@@ -260,14 +260,24 @@ function render(){
  all('#months button').forEach((b,i)=>b.onclick=()=>{month=month===i?-1:i;offset=0;render();all('#months button')[i].focus({preventScroll:true})});
  const notes=data.filter(e=>e.lesson).filter((e,i,a)=>!demo||a.findIndex(x=>x.lesson===e.lesson)===i);
  $('#notes').replaceChildren();if(!notes.length)$('#notes').innerHTML='<small>Noch keine Gedanken vorgemerkt.</small>';
- for(const e of notes.slice(offset,offset+3)){const d=document.createElement('div'),l=document.createElement('small'),p=document.createElement('p');l.textContent=e.type;p.textContent=e.lesson;d.append(l,p);$('#notes').append(d)}
+ for(const e of notes.slice(offset,offset+3)){const d=document.createElement('div'),l=document.createElement('small'),p=document.createElement('p');l.textContent=e.type;p.textContent=e.lesson;d.append(l,p);if(e.tradeId){const a=document.createElement('button');a.textContent='Verknüpften Eintrag öffnen';a.onclick=()=>window.top.location.assign('/journal?tradeId='+e.tradeId);d.append(a)};$('#notes').append(d)}
  $('#earlier').hidden=offset===0;$('#later').hidden=offset+3>=notes.length;
 }
 $('#earlier').onclick=()=>{offset-=3;render()};$('#later').onclick=()=>{offset+=3;render()};
 function switchTo(d){selectedEntry=null;month=-1;offset=0;demo=d;$('#notice').textContent='';render()}
 $('#year').onclick=()=>switchTo(demo);$('#demo').onclick=()=>switchTo(true);$('#mine').onclick=()=>switchTo(false);
-render();
-own=parent.sessionData.journal;const ready=Promise.resolve(true);
+own=parent.sessionData.journal
+const ready=Promise.resolve(!parent.loadFailed)
+const years=[...new Set([year,...own.map(entry=>entry.year)])].sort((a,b)=>b-a)
+const yearPicker=document.createElement('select')
+yearPicker.setAttribute('aria-label','Journaljahr')
+for(const y of years)yearPicker.add(new Option(y,y))
+year=own[0]?.year||year
+yearPicker.value=year
+yearPicker.onchange=()=>{year=Number(yearPicker.value);switchTo(false)}
+if(years.length>1)$('#year').after(yearPicker)
+render()
+if(parent.loadFailed)$('#notice').textContent='Journal konnte nicht geladen werden. Bitte neu laden.'
 if(parent.loadFailed) $('#mine').onclick=()=>{$('#notice').textContent='Einträge konnten nicht geladen werden. Bitte neu laden.'};
 let step=0,attachment=null,url='',saving=false,lastText='',imageJob=0;
 const val=id=>$('#'+id).value.trim(),error=t=>$('#error').textContent=t;
@@ -309,7 +319,7 @@ $('#forward').onclick=async()=>{
  const {attachment:preview,...text}=record;
  const result=await fetch('/journal/personal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text)});
  if(!result.ok)throw Error();
- dirtyNote=false;own.unshift(text);switchTo(false);$('#notice').textContent='Eintrag im Journal gespeichert.';editor.close();all('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''});lastText='';setImage(null,'')
+ dirtyNote=false;year=text.year;yearPicker.value=year;own.unshift(text);switchTo(false);$('#notice').textContent='Eintrag im Journal gespeichert.';editor.close();all('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''});lastText='';setImage(null,'')
  }catch{error('Speichern fehlgeschlagen. Dein Entwurf bleibt in diesem Fenster erhalten.')}finally{saving=false;$('#forward').disabled=false}
 };
 

@@ -191,6 +191,7 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <section><div class="title"><h2>Depotstände</h2><span id="asof" class="note"></span></div>
 <table><thead><tr><th>Depot</th><th>Anfangsstand</th><th>Ein- und Auszahlungen</th><th>Ergebnis</th><th>Endstand</th></tr></thead><tbody></tbody></table>
 <details><summary>Wie werden die Werte berechnet?</summary><p>Alle Beträge sind fiktiv. Der Endstand entspricht dem Anfangsstand plus Einzahlungen abzüglich Auszahlungen zuzüglich des abgeschlossenen Ergebnisses. Offene Positionen sind nicht enthalten. Die Trefferquote zählt Gewinne im Verhältnis zu Gewinnen und Verlusten. Abschlüsse bei null stehen separat. Die Monatswerte enthalten nur Tage im gewählten Zeitraum.</p></details></section>
+<section class="title"><button type="button" class="note" onclick="window.top.location.assign('/tracking?ansicht=ergebnis')">Detailauswertungen und Export →</button></section>
 </main>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
@@ -219,17 +220,38 @@ $('#prev').onclick=()=>show(at-1)
 $('#pause').onclick=()=>{paused=!paused;show(at)}
 document.addEventListener('visibilitychange',()=>show(at))
 const firstPhoto=Math.floor(Math.random()*3);const photoList=document.querySelectorAll("img[data-later]");photoList[firstPhoto].src=photoList[firstPhoto].dataset.later;delete photoList[firstPhoto].dataset.later;show(firstPhoto);
-const {accounts,year,available,currency,paper}=parent.sessionData.summary
+const {accounts,groups:depotGroups,year:todayYear}=parent.sessionData.summary
+const years=[...new Set([todayYear,...accounts.flatMap(a=>a.changes.map(c=>Number(c.date.slice(0,4))))])].sort((a,b)=>b-a)
+const year=years.find(y=>y===Number(new URL(parent.location.href).searchParams.get('year')))||years.find(y=>accounts.some(a=>a.changes.some(c=>c.result!==null&&c.date.startsWith(y+'-'))))||todayYear
+let available=false,currency='',incomplete=false
+for(const a of accounts){
+ a.initial+=sumBefore(a.changes)
+}
+function sumBefore(changes){return changes.filter(c=>c.date<String(year)).reduce((n,c)=>n+c.flow+(c.result??0),0)}
 const last=(Date.UTC(year+1,0,1)-Date.UTC(year,0,1))/86400000-1
 const day=86400000,epoch=Date.UTC(year,0,1),date=i=>new Date(epoch+i*day),iso=i=>date(i).toISOString().slice(0,10)
 const fmt=(i,month='short')=>date(i).toLocaleDateString('de-DE',{day:'2-digit',month,timeZone:'UTC'})
-const money=(n,sign=false)=>!available||!accounts.length||accounts.some(a=>a.incomplete)?'–':n.toLocaleString('de-DE',{signDisplay:sign?'exceptZero':'auto'})+' '+String(currency).replace(/[^A-Z]/g,'')
+const money=(n,sign=false)=>!available?'–':n.toLocaleString('de-DE',{signDisplay:sign?'exceptZero':'auto'})+' '+String(currency).replace(/[^A-Z]/g,'')
 const sum=(list,fn)=>list.reduce((v,r)=>v+fn(r),0)
 const days=Array.from({length:last+1},(_,i)=>({i,m:date(i).getUTCMonth(),items:accounts.flatMap(a=>a.changes.filter(x=>x.date===iso(i)).map(x=>({...x,name:a.name})))}))
 const start=$('#start'),end=$('#end'),account=$('#account'),cv=$('canvas'),ctx=cv.getContext('2d')
+account.replaceChildren()
+for(const g of depotGroups)if(g.names.length>1)account.add(new Option(g.label,g.label))
 for(const a of accounts)account.add(new Option(a.name,a.name))
+if(!accounts.length)account.add(new Option('Keine Depots','all'))
+const primary=depotGroups.find(g=>accounts.some(a=>g.names.includes(a.name)&&a.changes.some(c=>c.result!==null&&c.date.startsWith(year+'-'))))||depotGroups[0]
+const defaultAccount=primary?(primary.names.length>1?primary.label:primary.names[0]):'all'
+account.value=defaultAccount
+if(years.length>1){
+ const picker=document.createElement('select')
+ picker.setAttribute('aria-label','Jahr')
+ for(const y of years)picker.add(new Option(y,y))
+ picker.value=year
+ picker.onchange=()=>{parent.location.search='?year='+picker.value}
+ account.after(picker)
+}
 for(const el of [start,end]){el.min=iso(0);el.max=iso(last)}
-$('.kicker').textContent=(paper?'Papiergeld · ':'')+year+(!available?' · Währung ungeklärt':'')+(accounts.some(a=>a.incomplete)?' · Unvollständige Abschlüsse ausgenommen':'')
+
 let points=[],idx=-1
 function range(a,b){start.value=iso(a);end.value=iso(b);render()}
 function render(){if(parent.activePage()===window)parent.setDepot(account.value);
@@ -239,7 +261,14 @@ function render(){if(parent.activePage()===window)parent.setDepot(account.value)
  return}
  $('#error').textContent=''
  all('.quick button').forEach(el=>el.setAttribute('aria-pressed',b===last&&start.value===iso(first(+el.dataset.m))))
- const chosen=accounts.filter(x=>account.value==='all'||x.name===account.value)
+ const selected=depotGroups.find(g=>g.label===account.value)
+ const chosen=accounts.filter(x=>selected?selected.names.includes(x.name):x.name===account.value)
+ currency=chosen[0]?.currency
+ available=!!currency&&chosen.every(x=>x.currency===currency&&x.kind===chosen[0].kind)
+ const missing=chosen.flatMap(x=>x.incomplete||[])
+ incomplete=missing.some(d=>!d||d<=end.value)
+ const unknown=missing.filter(d=>d>=start.value&&d<=end.value).length
+ $('.kicker').textContent=(chosen[0]?.kind==='demo'?'Papiergeld · ':'')+year+(!available?' · Währung ungeklärt':'')+(incomplete?' · Ergebnis unvollständig':'')
  const rows=days.slice(a,b+1).map(d=>({...d,items:d.items.filter(x=>chosen.some(y=>y.name===x.name))}))
  const entries=rows.flatMap(d=>d.items).filter(x=>x.result!==null)
  const wins=entries.filter(x=>x.result>0).length,loss=entries.filter(x=>x.result<0).length
@@ -249,8 +278,8 @@ function render(){if(parent.activePage()===window)parent.setDepot(account.value)
  const bar=n=>'<i style="width:'+100*Math.abs(n)/Math.max(1,positive,-negative)+'%"></i>'
  $('#percent').textContent=rate
  $('#ring').style.setProperty('--portion',100*wins/Math.max(1,wins+loss)+'%')
- $('#numbers').innerHTML=row('Abschlüsse',entries.length)+row('Gewinne',wins)+row('Verluste',loss)+row('Neutral',entries.length-wins-loss)
- $('#basis').textContent=wins+loss?wins+' von '+(wins+loss)+' Abschlüssen mit Gewinn oder Verlust waren Gewinne.':entries.length?'Nur neutrale Abschlüsse. Keine Trefferquote.':'Keine Abschlüsse in diesem Zeitraum.'
+ $('#numbers').innerHTML=row('Abschlüsse',entries.length+unknown)+(unknown?row('Ohne Ergebnis',unknown):'')+row('Gewinne',wins)+row('Verluste',loss)+row('Neutral',entries.length-wins-loss)
+ $('#basis').textContent=wins+loss?wins+' von '+(wins+loss)+' Abschlüssen mit Gewinn oder Verlust waren Gewinne.':entries.length?'Nur neutrale Abschlüsse. Keine Trefferquote.':unknown?'Kein berechenbares Ergebnis.':'Keine Abschlüsse in diesem Zeitraum.'
  $('#totals').innerHTML=row('Summe der Gewinne',money(positive,true))+bar(positive)+row('Summe der Verluste',money(negative,true))+bar(negative)+row('Ergebnis',money(positive+negative,true))
  const pnl=x=>x.result??0
  let net=0,total=0
@@ -263,10 +292,10 @@ function render(){if(parent.activePage()===window)parent.setDepot(account.value)
  const flow=sum(rows,d=>relevant(d).flow),profit=sum(rows,d=>pnl(relevant(d)))
  const final=opening+flow+profit
  total+=final
- return '<tr><td><button>'+acc.name.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</button></td>'+[money(opening),money(flow,true),money(profit,true),money(final)].map(n=>'<td>'+n+'</td>').join('')+'</tr>'
+ return '<tr><td><button>'+acc.name.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</button></td>'+[incomplete?'–':money(opening),money(flow,true),money(profit,true),incomplete?'–':money(final)].map(n=>'<td>'+n+'</td>').join('')+'</tr>'
  }).join('')
  all('td button').forEach(el=>el.onclick=()=>{account.value=el.textContent;render();$('.controls').scrollIntoView()})
- $('.stats').innerHTML=[['Depotstand',money(total)],['Ergebnis',money(net,true)],['Trefferquote',rate],['Gewinne / Verluste',wins+' / '+loss],['Ohne Gewinn oder Verlust',entries.length-wins-loss]].map(([label,v],k)=>'<div><small>'+label+'</small><strong class="'+(k===1?'accent':'')+'">'+v+'</strong></div>').join('')
+ $('.stats').innerHTML=[['Depotstand',incomplete?'–':money(total)],['Ergebnis',money(net,true)],['Trefferquote',rate],['Gewinne / Verluste',wins+' / '+loss],['Ohne Gewinn oder Verlust',entries.length-wins-loss]].map(([label,v],k)=>'<div><small>'+label+'</small><strong class="'+(k===1?'accent':'')+'">'+v+'</strong></div>').join('')
  const groups=Array.from(new Set(rows.map(d=>d.m))).map(m=>{const g=rows.filter(d=>d.m===m);return {a:g[0].i,b:g.at(-1).i,value:sum(g,d=>sum(d.items,pnl))}})
  const vals=groups.map(g=>g.value),hi=Math.max(0,...vals),lo=Math.min(0,...vals),scale=128/Math.max(1,hi-lo),zero=26+hi*scale
  const box=$('#months')
@@ -323,7 +352,7 @@ cv.onkeydown=e=>{
 function first(n){return (Date.UTC(year,12-n,1)-epoch)/day}
 all('.quick button').forEach(el=>el.onclick=()=>range(first(+el.dataset.m),last))
 start.onchange=end.onchange=account.onchange=render
-$('#clear').onclick=()=>{account.value='all';range(0,last)}
+$('#clear').onclick=()=>{account.value=defaultAccount;range(0,last)}
 $('#palette').addEventListener('click',draw)
 new ResizeObserver(draw).observe(cv)
 range(0,last)

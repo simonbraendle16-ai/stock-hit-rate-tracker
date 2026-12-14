@@ -170,13 +170,19 @@ document.addEventListener('visibilitychange',()=>show(at))
 const firstPhoto=Math.floor(Math.random()*4);const photoList=document.querySelectorAll("img[data-later]");photoList[firstPhoto].src=photoList[firstPhoto].dataset.later;delete photoList[firstPhoto].dataset.later;show(firstPhoto);
 
 let variant='B';const dlg=$('dialog'), form=$('form'), list=$('#list')
-const rows=parent.sessionData.trades;
+const {trades,accounts}=parent.sessionData
+let rows=trades
+const depot=r=>accounts.find(a=>a.id===r.portfolioId)?.name||''
+window.deskAccount=id=>{
+ rows=trades.filter(r=>id==='all'||r.portfolioId===id)
+ expanded=-1;folded.clear();document.querySelector('#query').value='';render()
+}
 let expanded=-1, editing, notice
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const day=d=>new Date(d+'T12:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'short',year:'numeric'})
 const icon=p=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+p+'"/></svg>'
 const mark=parent.tradeMark;
-const read=r=>'<div class="read"><h3>Notiz</h3><p>'+esc(r.note||'Keine Notiz hinterlegt.')+'</p>'+(r.why?'<h3>Begründung</h3><p>'+esc(r.why)+'</p>':'')+'</div>'
+const read=r=>'<div class="read"><p>'+esc(depot(r))+' · '+esc(r.status)+'</p><h3>Notiz</h3><p>'+esc(r.note||'Keine Notiz hinterlegt.')+'</p>'+(r.why?'<h3>Begründung</h3><p>'+esc(r.why)+'</p>':'')+'</div>'
 const folded=new Set()
 all('[data-mode]').forEach(b=>b.onclick=()=>{
  variant=b.dataset.mode;expanded=-1;render()
@@ -185,7 +191,7 @@ function render(){
  for(const v of ['A','B'])document.body.classList.toggle(v,v===variant)
  all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===variant))
  const q=$('#query').value.trim().toLowerCase()
- const hits=rows.filter(r=>[r.symbol,r.note,r.why].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||a.id-b.id)
+ const hits=rows.filter(r=>[r.symbol,r.note,r.why,r.status,depot(r)].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||a.id-b.id)
  $('#count').textContent=rows.length+' dokumentierte Einträge'
  $('#heading').textContent=q?hits.length+' Treffer':'Meine Einträge'
  list.replaceChildren()
@@ -203,18 +209,22 @@ function render(){
  const a=document.createElement('article'), active=expanded===r.id
  a.innerHTML='<button class="open" id="r'+r.id+'" '+(variant==='A'?'aria-expanded="'+active+'"':'aria-haspopup="dialog"')+'>'+
  (variant==='A'?icon('M9 5l7 7-7 7'):variant==='B'?mark(r.symbol):'')+
- '<span class="meta"><strong>'+esc(r.symbol)+'</strong>'+(variant==='C'?'':'<time>'+(variant==='A'?day(r.date).replace(/ \d{4}$/,''):day(r.date))+'</time>')+'</span><span class="snippet">'+(active?'':esc(r.note||'Ohne Notiz'))+'</span></button>'+
+ '<span class="meta"><strong>'+esc(r.symbol)+'</strong>'+(variant==='C'?'':'<time>'+(variant==='A'?day(r.date).replace(/ \d{4}$/,''):day(r.date))+'</time>')+'</span><span class="snippet">'+(active?'':esc([depot(r),r.status,r.note].filter(Boolean).join(' · ')))+'</span></button>'+
  '<button class="edit">'+icon('M4 16L16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4')+'Bearbeiten</button>'+(active?read(r):'')
  a.querySelector('.edit').onclick=()=>edit(r)
  a.querySelector('.open').onclick=()=>{
  if(variant==='A'){expanded=active?-1:r.id;render();$('#r'+r.id).focus({preventScroll:true});return}
  form.hidden=true;$('#view').hidden=false;$('#title').textContent=r.symbol
  $('#view').innerHTML='<time>'+day(r.date)+'</time>'+read(r)+'<button class="primary">Bearbeiten</button>'
- $('#view button').onclick=()=>edit(r);dlg.showModal();show(at)
+ $('#view button').onclick=()=>edit(r)
+ const journal=document.createElement('button')
+ journal.className='primary';journal.textContent='Journal'
+ journal.onclick=()=>window.top.location.assign('/journal?tradeId='+r.id)
+ $('#view').append(journal);dlg.showModal();show(at)
  }
  target.append(a)
  }
- if(!hits.length)list.innerHTML='<p class="faint">Keine passenden Einträge gefunden.</p>'
+ if(!hits.length)list.innerHTML='<p class="faint">'+(q?'Keine passenden Einträge gefunden.':'Keine Einträge in der Auswahl. Über das Depotmenü kannst du alle Depots anzeigen.')+'</p>'
 }
 function edit(r){
  window.top.location.assign(r?'/trades/'+r.id:'/trades/new')

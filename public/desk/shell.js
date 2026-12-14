@@ -106,14 +106,32 @@ async function load(){
  if(index===3){
   const res=await fetch('/desk-data/trades')
   if(!res.ok)throw Error()
-  session.trades=(await res.json()).rows
+  const {rows,accounts}=await res.json()
+  session.trades=rows
+  session.accounts=accounts
+  $('#depot').onclick=()=>{
+   display('Depot für Trades','<div class="options"></div>')
+   for(const a of [{id:'all',name:'Alle Depots'},...accounts]){
+    const b=document.createElement('button')
+    b.textContent=a.name+' · '+rows.filter(t=>a.id==='all'||t.portfolioId===a.id).length
+    b.setAttribute('aria-pressed',account===a.id)
+    b.onclick=()=>{
+     account=a.id
+     $('#depot').innerHTML=icon(10)
+     $('#depot').append(a.name)
+     frame.contentWindow.deskAccount(a.id)
+     panel.close()
+    }
+    content.firstChild.append(b)
+   }
+  }
  }
  window.tradeMark=function mark(symbol){
  const n=Array.from(symbol).reduce((a,c)=>a+c.codePointAt(0),0)%6+3
  return '<svg class="mark" aria-hidden="true" viewBox="0 0 40 40">'+Array.from({length:n},(_,i)=>'<ellipse cx="20" cy="12" rx="5" ry="9" transform="rotate('+360*i/n+' 20 20)"/>').join('')+'</svg>'
 }
  if(index===4){
-  const res=await fetch('/desk-data/waves')
+  const res=await fetch('/desk-data/waves'+location.search)
   if(!res.ok)throw Error()
   session.waves=await res.json()
  }
@@ -121,11 +139,20 @@ async function load(){
   const res=await fetch('/desk-data/summary')
   if(!res.ok)throw Error()
   session.summary=await res.json()
+  const groups=new Map()
+  for(const a of session.summary.accounts){
+   const key=a.kind+':'+(a.currency||a.name)
+   if(!groups.has(key))groups.set(key,{label:(a.kind==='demo'?'Demo':'Echtgeld')+' · '+(a.currency||'ohne Währung'),names:[],count:0})
+   const group=groups.get(key)
+   group.names.push(a.name)
+   group.count+=a.changes.filter(x=>x.result!=null).length+(a.incomplete?.length||0)
+  }
+  session.summary.groups=[...groups.values()].sort((a,b)=>b.count-a.count)
   window.activePage=()=>frame.contentWindow
   window.setDepot=v=>{account=v;$('#depot').innerHTML=icon(10);$('#depot').append(v==='all'?'Alle Depots':v)}
   $('#depot').onclick=()=>{
    display('Depot für die Auswertung','<div class="options"></div>')
-   for(const v of ['all',...session.summary.accounts.map(a=>a.name)]){
+   for(const v of [...session.summary.groups.filter(g=>g.names.length>1).map(g=>g.label),...session.summary.accounts.map(a=>a.name)]){
     const b=document.createElement('button');b.textContent=v==='all'?'Alle Depots':v
     b.setAttribute('aria-pressed',account===v)
     b.onclick=()=>{frame.contentWindow.deskAccount(v);panel.close()}

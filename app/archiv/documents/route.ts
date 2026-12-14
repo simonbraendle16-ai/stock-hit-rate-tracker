@@ -31,9 +31,9 @@ export async function GET(){
       UNION ALL
       SELECT 't'||t.id,2,to_char(t."closedAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD'),
         to_char(t."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD'),
-        t.ticker,t.ticker,coalesce(s.name,'Dokumentation'),t.notes,NULL
+        t.ticker,t.ticker,coalesce(s.name,'Dokumentation'),coalesce(nullif(trim(t.notes),''),nullif(trim(t.strategy),''),'Abgeschlossener Trade ohne Notiz'),NULL
       FROM trade t LEFT JOIN stock s ON s.id=t."stockId" AND s."userId"=$1
-      WHERE t."userId"=$1 AND t."closedAt" IS NOT NULL AND nullif(trim(t.notes),'') IS NOT NULL
+      WHERE t."userId"=$1 AND t.status='abgeschlossen'
     `,[session.user.id])
     const links=new Map<string,string[]>()
     for(const row of rows)links.set(row.id,[])

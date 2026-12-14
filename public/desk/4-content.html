@@ -175,7 +175,7 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <section id="kind"><div class="head"><h2>Welche Messarten sind erfasst?</h2><button class="info" aria-label="Messarten erklären">i</button></div><div class="data"></div></section>
 <section id="hier"><div class="head"><h2>Wie verteilen sich die Wellen?</h2><button class="info" aria-label="Zuordnung erklären">i</button></div><div class="data"></div></section>
 <section id="timeline"><div class="head"><h2>Erfasste Wellen pro Monat</h2><button class="info" aria-label="Zeitraum erklären">i</button></div><div class="months"></div></section>
-</div><div class="bottom"><button id="reset">Januar – Dezember 2026</button><a href="#deep">Details ↓</a><span>Erfasste Beobachtungen</span></div>
+</div><div class="bottom"><button id="reset">Januar – Dezember 2026</button><a href="#deep">Details ↓</a><button onclick="window.top.location.assign('/analysis?details=1')">Erfasste Beobachtungen →</button></div>
 <section id="deep"><div class="head"><h2>Zuordnung nach Messart</h2><button id="back">Zur Übersicht ↑</button></div><p id="range"></p><table><thead><tr><th>Messart</th><th>Hauptwellen</th><th>Unterwellen</th><th>Offen</th><th>Gesamt</th></tr></thead><tbody></tbody></table></section></main><dialog aria-labelledby="modalTitle"><div class="line"><h2 id="modalTitle"></h2><button aria-label="Schließen" id="close">×</button></div><div id="message"></div></dialog>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
@@ -188,6 +188,15 @@ $('.open').onclick=()=>dialog('Welle erfassen','<iframe title="Welle erfassen" s
 function collapse(x){document.body.classList.toggle('closed',x);$('#nav').inert=x;$('#toggle').setAttribute('aria-expanded',!x);$('#toggle').setAttribute('aria-label','Seitenleiste '+(x?'öffnen':'schließen'));pref('side',x)}
 $('#toggle').onclick=()=>collapse(!$('#nav').inert);collapse(pref('side')==='true'||innerWidth<740);
 const months=parent.sessionData.waves.months,year=parent.sessionData.waves.year,dates='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
+const years=parent.sessionData.waves.years
+if(years?.length>1){
+ const picker=document.createElement('select')
+ picker.setAttribute('aria-label','Jahr der Beobachtung')
+ for(const y of years)picker.add(new Option(y,y))
+ picker.value=year
+ picker.onchange=()=>{parent.location.search='?year='+picker.value}
+ $('#reset').after(picker)
+}
 const page=$('#page');let m=-1;
 const sum=arr=>arr.reduce((a,b)=>a+b,0);
 let active=-1;

@@ -1,12 +1,12 @@
 import { headers } from 'next/headers'
 import { auth } from '@/lib/auth'
 import { pool } from '@/lib/db'
-import { day, shift } from '@/lib/reflection'
+import { day, shift, monthKey } from '@/lib/reflection'
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await auth.api.getSession({headers:await headers()})
   if (!session?.user) return new Response(null,{status:401})
-  const key = day().slice(0,7)
+  const key = monthKey(new URL(request.url).searchParams.get('month'), day())
   const [year,month] = key.split('-').map(Number)
   const labels = ['Trades erfasst','Welleneinträge','Journalnotizen']
   const counts = Array.from({length:new Date(Date.UTC(year,month,0)).getUTCDate()},()=>[0,0,0])

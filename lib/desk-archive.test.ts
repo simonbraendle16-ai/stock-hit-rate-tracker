@@ -21,6 +21,9 @@ test('private document archive separates owners, links and fallback dates',async
       INSERT INTO stock VALUES(1,'a','Company','X'),(2,'b','private','X');
       INSERT INTO trade VALUES(1,'a',1,'X','old','2026-03-01','2026-02-01'),
         (2,'b',2,'X','private','2026-01-01','2026-01-01'),(3,'a',1,'X','hidden',null,'2026-01-01');
+      ALTER TABLE trade ADD COLUMN status text, ADD COLUMN strategy text;
+      UPDATE trade SET status=CASE WHEN "closedAt" IS NULL THEN 'aktiv' ELSE 'abgeschlossen' END;
+      INSERT INTO trade VALUES(4,'a',1,'Y',NULL,'2026-03-01','2026-02-01','abgeschlossen',NULL);
       INSERT INTO fibonacci_observation VALUES(1,'a',1,1,'','2026-03-01','note','B','abgeschlossen');
       INSERT INTO journal_entry SELECT i,'a',1,'2026-03-01','2026-03-01','Entry','user_note',null,null,null,null FROM generate_series(1,125) i;
       INSERT INTO journal_entry VALUES(126,'b',2,'2026-03-01','2026-03-01','private','user_note',null,null,null,null);
@@ -28,7 +31,8 @@ test('private document archive separates owners, links and fallback dates',async
     const response=await GET()
     expect(response.headers.get('cache-control')).toContain('no-store')
     const docs=await response.json()
-    expect(docs).toHaveLength(127)
+    expect(docs).toHaveLength(128)
+    expect(docs.find((d:{id:string})=>d.id==='t4').text).toBe('Abgeschlossener Trade ohne Notiz')
     expect(JSON.stringify(docs)).not.toMatch(/private|hidden/)
     expect(docs.find((d:{id:string})=>d.id==='t1').links).toHaveLength(126)
     expect(docs.find((d:{id:string})=>d.id==='w1').dateLabel).toBe('Erfasst am 01.03.2026')

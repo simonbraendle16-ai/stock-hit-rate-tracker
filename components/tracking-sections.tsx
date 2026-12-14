@@ -28,7 +28,7 @@ export function trackingView(value: string | string[] | undefined): TrackingView
 function ViewLink({ view, current }: { view: View; current: TrackingView }) {
   return (
     <Link
-      href={view.id === 'ergebnis' ? '/tracking' : '/tracking?ansicht=' + view.id}
+      href={'/tracking?ansicht=' + view.id}
       prefetch={false}
       aria-current={current === view.id ? 'page' : undefined}
       className="rounded-lg border border-border bg-background/40 px-3 py-1.5 text-sm transition-colors hover:border-primary/40 aria-[current=page]:border-primary aria-[current=page]:text-primary"

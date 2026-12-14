@@ -23,7 +23,8 @@
       this.ready = true
       this.setupPhotos()
       this.setupClocks()
-      fetch('/desk-activity',{cache:'no-store'})
+      const query=new URLSearchParams(location.search)
+      fetch('/desk-activity?'+query,{cache:'no-store'})
         .then(response => response.ok ? response.json() : null)
         .then(model => this.showMonth(model))
         .catch(() => this.showMonth(null))
@@ -139,7 +140,18 @@
       const offset=(date.getUTCDay()+6)%7
       const format=options=>date.toLocaleDateString('de-DE',{...options,timeZone:'UTC'})
       const monthName=format({month:'long'}),caption=monthName+' '+year
-      this.find('#activity .row span').textContent=caption
+      const captionBox=this.find('#activity .row span')
+      const picker=document.createElement('input')
+      picker.type='month'
+      picker.value=year+'-'+String(month).padStart(2,'0')
+      picker.max=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',dateStyle:'short'}).format(new Date()).slice(0,7)
+      picker.setAttribute('aria-label','Aktivitätsmonat')
+      picker.style.cssText='background:transparent;color:inherit;font:inherit;border:0;color-scheme:dark;max-width:100%'
+      picker.onchange=()=>{
+        if(picker.value&&picker.validity.valid)location.assign('?month='+picker.value+'#activity')
+      }
+      captionBox.replaceChildren(picker)
+      if(location.hash==='#activity')requestAnimationFrame(()=>this.jump('activity'))
       this.find('#review h3').textContent=caption
       const days=counts.map(total)
       const values=labels.map((_,k)=>total(counts.map(row=>row[k])))

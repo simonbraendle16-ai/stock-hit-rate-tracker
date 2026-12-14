@@ -3,11 +3,14 @@ import { headers } from 'next/headers'
 import { getFibonacciData } from '@/app/actions/fibonacci'
 import { day } from '@/lib/reflection'
 
-export async function GET(){
+export async function GET(request: Request){
   const session=await auth.api.getSession({headers:await headers()})
   if(!session?.user)return new Response(null,{status:401})
   const { observations } = await getFibonacciData()
-  const year = day().slice(0,4)
+  const current = day().slice(0,4)
+  const years = [...new Set([current,...observations.map(o=>o.observedOn.slice(0,4)).filter(y=>/^\d{4}$/.test(y))])].sort().reverse()
+  const requested = new URL(request.url).searchParams.get('year')
+  const year = requested && years.includes(requested) ? requested : years.find(y=>observations.some(o=>o.observedOn.startsWith(y+'-'))) ?? current
   const months = Array<number>(12).fill(0)
   const matrices = months.map(()=>Array.from({length:3},()=>[0,0,0]))
   const parents = new Set(observations.map(o=>o.evidence?.parentId).filter(Boolean))
@@ -20,5 +23,5 @@ export async function GET(){
     months[month]++
     matrices[month][kind][level]++
   }
-  return Response.json({year,months,matrices},{headers:{'Cache-Control':'private, no-store'}})
+  return Response.json({year,years,months,matrices},{headers:{'Cache-Control':'private, no-store'}})
 }

@@ -2,7 +2,7 @@ import { headers } from 'next/headers'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { journalEntry } from '@/lib/db/schema'
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import { normalizeJournalInput } from '@/lib/journal'
 import { day } from '@/lib/reflection'
 
@@ -15,13 +15,15 @@ export async function GET() {
   const id = await owner()
   if (!id) return new Response(null,{status:401})
   const rows = await db.select({time:journalEntry.occurredAt, lesson:journalEntry.reflection,
-    refs:journalEntry.sourceRefs}).from(journalEntry)
-    .where(and(eq(journalEntry.userId,id),isNull(journalEntry.tradeId),eq(journalEntry.kind,'user_note')))
+    kind:journalEntry.kind, tradeId:journalEntry.tradeId, situation:journalEntry.situation, intention:journalEntry.intention, action:journalEntry.action, thoughts:journalEntry.thoughts, refs:journalEntry.sourceRefs}).from(journalEntry)
+    .where(eq(journalEntry.userId,id))
     .orderBy(desc(journalEntry.occurredAt))
-  return Response.json(rows.map(({time,lesson,refs}) => {
+  return Response.json(rows.map(({time,lesson,refs,kind,tradeId,situation,intention,action,thoughts}) => {
     const [year,month] = day(time).split('-').map(Number)
-    const field = (name:string) => refs.find(s=>s.startsWith('journal:'+name+':'))?.split(':')[2]
-    return {year,month:month-1,lesson,theme:field('theme'),feeling:field('feeling'),type:field('type') || 'Gedanke'}
+    const field = (name:string) => (refs??[]).find(s=>s.startsWith('journal:'+name+':'))?.split(':')[2]
+    const type = kind==='assistant_interpretation'?'Assistenzinterpretation':field('type') || 'Persönliche Notiz'
+    const text = [...new Set([situation,intention,action,thoughts,lesson].filter(Boolean))].join('\n\n')
+    return {year,month:month-1,lesson:text,tradeId,theme:field('theme'),feeling:field('feeling'),type:tradeId?type+' · #'+tradeId:type}
   }),{headers:{'Cache-Control':'private, no-store'}})
 }
 
