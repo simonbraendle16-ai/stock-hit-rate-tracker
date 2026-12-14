@@ -33,6 +33,9 @@ export default async function JournalPage({
             Halte Situationen fest und prüfe Erkenntnisse anhand ihrer Belege. Eine Hypothese ändert keine Handelsregel.
           </p>
         </div>
+        {process.env.JOURNAL_REFLECTION === '1' && (
+          <a className="mb-6 inline-block underline underline-offset-4" href="/journal/rueckblick">Mein Rückblick →</a>
+        )}
         <JournalWorkspace
           initialTradeId={tradeId ?? null}
           trades={trades.map((t) => ({ id: t.id, ticker: t.ticker, status: t.status }))}

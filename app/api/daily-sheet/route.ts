@@ -1,3 +1,5 @@
+import { writeSelection } from '@/lib/mood-store'
+import { moods } from '@/lib/reflection'
 import { auth } from '@/lib/auth'
 import { projectBPool } from '@/lib/market-data/database'
 import { NextRequest, NextResponse } from 'next/server'
@@ -15,6 +17,15 @@ export async function GET(req: NextRequest) {
 
   const date = today()
   try {
+    if (process.env.JOURNAL_REFLECTION === '1') {
+      const { rows } = await projectBPool().query(
+        `WITH expired AS (DELETE FROM daily_sheet_check_in WHERE user_id=$1 AND check_in_day<$2::date) SELECT coalesce(d.answers,'{}') AS answers, coalesce(d.states,'{}') AS states,
+                coalesce(h.revision,0) AS revision
+         FROM (SELECT $1::text AS uid, $2::date AS today) context
+         LEFT JOIN daily_sheet_check_in d ON d.user_id=uid AND d.check_in_day=today
+         LEFT JOIN journal_mood_day h ON h.user_id=uid AND h.local_day=today`, [session.user.id,date])
+      return json({date, ...rows[0]})
+    }
     const { rows } = await projectBPool().query(
       `WITH expired AS (
          DELETE FROM daily_sheet_check_in WHERE user_id = $1 AND check_in_day < $2::date
@@ -50,6 +61,12 @@ export async function PATCH(req: NextRequest) {
       new Set(states).size !== states.length)) return json({}, 400)
 
   try {
+    if (process.env.JOURNAL_REFLECTION === '1' && states !== undefined) {
+      if (!Number.isSafeInteger(patch.revision) || patch.revision < 0) return json({}, 409)
+      const ok = await writeSelection(session.user.id, patch.date, patch.revision,
+        states.map((i:number) => moods[i][0]), answers)
+      return ok ? json({revision:patch.revision+1}) : json({},409)
+    }
     const result = await projectBPool().query(
       `INSERT INTO daily_sheet_check_in (user_id, check_in_day, answers, states)
        SELECT $1, $2::date, COALESCE($3::smallint[], '{}'), COALESCE($4::smallint[], '{}')

@@ -42,3 +42,13 @@
 .root dialog::backdrop { background:#000b }
 .root dialog nav { justify-content:space-between }
 .root dialog p { white-space:pre-wrap; overflow-wrap:anywhere; color:inherit; line-height:1.8 }
+.root header { flex-wrap:wrap }
+.controls { display:flex; gap:7px; margin-left:auto }
+.controls button { padding:8px 13px }
+.controls button[aria-pressed=true],.year a[aria-current] { border-color:var(--accent); background:#142220 }
+.year { display:grid; grid-template-columns:repeat(12,1fr); gap:6px; margin:20px 0 36px }
+.year a,.year span { display:flex; flex-direction:column; justify-content:end; text-align:center; font-size:14px; padding:8px 2px; min-height:125px }
+.year i { display:block; margin:6px auto; width:45%; background:var(--accent); border-radius:4px }
+.thought { white-space:pre-wrap; overflow-wrap:anywhere; max-height:16em; overflow:auto }
+@media(max-width:850px) { .year { grid-template-columns:repeat(6,1fr) } }
+@media(max-width:440px) { .year { grid-template-columns:repeat(4,1fr) } }

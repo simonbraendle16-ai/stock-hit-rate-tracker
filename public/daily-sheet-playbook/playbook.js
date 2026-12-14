@@ -77,15 +77,19 @@ function setControls(enabled) {
   }
 }
 
+let moodRevision
+let moodConflict = false
 async function loadMood() {
   if (loading) return;
   loading = true;
   try {
     const response = await fetch(endpoint, { cache: 'no-store' });
     if (!response.ok) throw new Error('Check-in unavailable');
-    const { date, answers, states } = await response.json();
+    const { date, answers, states, revision } = await response.json();
     if (moodDate !== date) {
       moodDate = date;
+      moodRevision = revision;
+      moodConflict = false;
       failed = {};
       retry.hidden = true;
       selects.forEach((select, i) => { select.value = answers[i] ?? ''; });
@@ -107,19 +111,25 @@ async function loadMood() {
 function saveMood(patch) {
   const date = moodDate;
   queue = queue.then(async () => {
-    if (date !== moodDate) return;
+    if (date !== moodDate || moodConflict) return;
     const changes = { ...failed, ...patch };
     try {
       const response = await fetch(endpoint, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date, ...changes }),
+        body: JSON.stringify({ date, revision: moodRevision, ...changes }),
       });
       if (response.status === 409) {
         await loadMood();
         if (moodDate !== date) return;
+        moodConflict = true;
+        setControls(false);
+        moodStatus.textContent = 'Tagesstand geändert. Bitte neu laden und die Auswahl vergleichen.';
+        return;
       }
       if (!response.ok) throw new Error('Check-in save failed');
+      const result = await response.json();
+      if (date === moodDate && result.revision !== undefined) moodRevision = result.revision;
       if (date !== moodDate) return;
       failed = {};
       retry.hidden = true;
