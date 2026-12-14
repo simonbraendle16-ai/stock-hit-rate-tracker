@@ -1,0 +1,44 @@
+.root {
+  --accent: #36ffe5;
+  background:#000; color:#f6faf9; min-height:100svh; position:relative;
+  font:16px/1.55 'Segoe UI Variable','Segoe UI',sans-serif;
+}
+.root * { box-sizing:border-box }
+.root header {
+  display:flex; align-items:end; justify-content:space-between; gap:12px;
+  padding:clamp(22px,4vw,60px) max(5vw, (100vw - 1140px)/2);
+  background-size:cover; background-position:50% 58%; min-height:clamp(210px,28vw,380px);
+}
+.body { width:min(90%,1140px); margin:auto; padding:24px 0 64px }
+.root h1,.root h2,.root legend { margin:0; font-weight:600; letter-spacing:-.03em; line-height:1.15 }
+.root h1 { font-size:clamp(40px,6vw,82px) }
+.root h2,.root legend { font-size:clamp(21px,2vw,28px) }
+.root small { display:block; font-size:13px; letter-spacing:.12em; color:var(--accent); text-transform:uppercase; margin-bottom:8px }
+.root nav,.root form,.root footer { display:flex; align-items:center; gap:16px; flex-wrap:wrap }
+.root nav { margin-bottom:32px }
+.root footer,.root details,.root form { margin-top:18px }
+.root p,.root footer { color:#b3bebe; margin-block:12px }
+.root fieldset { margin:0; padding:0; border:0; min-width:0 }
+.root section { border-top:1px solid #293131; margin-top:30px; padding-top:26px }
+.root button,.root a,.root input[type=search] {
+  background:#101515; color:inherit; border:1px solid #343d3d; border-radius:10px;
+  padding:10px 16px; font:inherit; text-decoration:none; cursor:pointer;
+}
+.root input[type=search] { cursor:text; width:min(100%,360px) }
+.root summary,.root label,.root input { cursor:pointer }
+.root button:enabled:hover,.root a:hover,.grid label:has(:checked) { border-color:var(--accent); background:#0b2421 }
+.root :focus-visible { outline:2px solid var(--accent); outline-offset:4px }
+.root button:disabled { opacity:.55; cursor:default }
+.root footer button:enabled { color:#001714; background:var(--accent); font-weight:600 }
+.grid,.cards { margin-top:20px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:12px }
+.grid label { display:flex; align-items:center; gap:12px; padding:14px; border:1px solid #2a3131; border-radius:12px }
+.grid input { appearance:none; margin:0; width:19px; height:19px; background:currentColor; border-radius:50%; flex:none }
+.grid input:checked { box-shadow:inset 0 0 0 4px currentColor,inset 0 0 0 7px #000 }
+.track { background:#202828; margin:7px 0; border-radius:5px; overflow:hidden }
+.track div { height:6px }
+.cards button { text-align:left; padding:20px; min-width:0; align-content:start }
+.cards span { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
+.root dialog { margin:auto; width:min(90%,760px); max-height:84svh; padding:clamp(16px,4vw,44px); border:1px solid #374242; border-radius:18px; color:inherit; background:#0a1010 }
+.root dialog::backdrop { background:#000b }
+.root dialog nav { justify-content:space-between }
+.root dialog p { white-space:pre-wrap; overflow-wrap:anywhere; color:inherit; line-height:1.8 }
