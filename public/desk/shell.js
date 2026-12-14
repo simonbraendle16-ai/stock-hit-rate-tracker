@@ -85,6 +85,7 @@ $('#search').onclick=()=>{
  input.focus();input.oninput()
 }
 updateSide();applyTheme();nav()
+const wait=setTimeout(()=>{$('#loader').hidden=false},320)
 async function load(){
  const response=await fetch(index+'-content.html')
  if(!response.ok)throw Error()
@@ -136,11 +137,16 @@ async function load(){
  frame.title=names[index]
  frame.className='incoming'
  frame.onload=()=>{
+  clearTimeout(wait)
   $('#loader').hidden=true
   frame.classList.remove('incoming')
  }
  frame.srcdoc=html
  $('#stage').append(frame)
 }
-load().catch(()=>display('Ladefehler','<p>Bitte Seite neu laden.</p>'))
+load().catch(()=>{
+ clearTimeout(wait)
+ $('#loader').hidden=true
+ display('Ladefehler','<p>Bitte Seite neu laden.</p>')
+})
 window.onbeforeunload=e=>{if(frame?.contentWindow?.deskDirty?.()){e.preventDefault();e.returnValue=true}}
