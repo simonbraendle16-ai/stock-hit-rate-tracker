@@ -115,7 +115,7 @@ function go(i,anchor) {
   panel.close()
   if(narrow.matches)side(true)
   if(i===0){home.jump(anchor||'home');return}
-  const path=['/','/daily-sheet','/watchlist','/trades','/analysis','/journal','/tracking','/journal/rueckblick'][i]
+  const path=['/','/daily-sheet','/watchlist','/trades','/analysis','/journal','/tracking','/archiv'][i]
   if(path)window.parent.location.assign(path)
 }
 $('#brand').onclick=()=>go(0)

@@ -1,0 +1,57 @@
+import { headers } from 'next/headers'
+import { auth } from '@/lib/auth'
+import { pool } from '@/lib/db'
+
+type RecordRow = {
+  id:string, kind:number, date:string, recorded:string, symbol:string|null, title:string,
+  subtitle:string, body:string|null, related:string|null
+}
+
+export async function GET(){
+  const session=await auth.api.getSession({headers:await headers()})
+  if(!session?.user)return new Response(null,{status:401})
+  try{
+    // Only personal documents. No market data or external image requests.
+    const {rows}=await pool.query<RecordRow>(`
+      SELECT 'j'||j.id AS id,1 AS kind,
+        to_char(j."occurredAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD') AS date,
+        to_char(j."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD') AS recorded,
+        t.ticker AS symbol,left(j.situation,100) AS title,
+        CASE WHEN j.kind='user_note' THEN 'Persönliche Notiz' ELSE 'Assistenzinterpretation' END AS subtitle,
+        concat_ws(chr(10)||chr(10),j.situation,j.intention,j.action,j.thoughts,j.reflection) AS body,
+        't'||t.id AS related
+      FROM journal_entry j LEFT JOIN trade t ON t.id=j."tradeId" AND t."userId"=$1
+      WHERE j."userId"=$1
+      UNION ALL
+      SELECT 'w'||w.id,0,w."observedOn",
+        to_char(w."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD'),
+        s.ticker,concat_ws(' · ',s.ticker,'Welle '||w.wave),s.name,w.note,'t'||w."tradeId"
+      FROM fibonacci_observation w JOIN stock s ON s.id=w."stockId" AND s."userId"=$1
+      WHERE w."userId"=$1 AND w.status='abgeschlossen'
+      UNION ALL
+      SELECT 't'||t.id,2,to_char(t."closedAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD'),
+        to_char(t."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD'),
+        t.ticker,t.ticker,coalesce(s.name,'Dokumentation'),t.notes,NULL
+      FROM trade t LEFT JOIN stock s ON s.id=t."stockId" AND s."userId"=$1
+      WHERE t."userId"=$1 AND t."closedAt" IS NOT NULL AND nullif(trim(t.notes),'') IS NOT NULL
+    `,[session.user.id])
+    const links=new Map<string,string[]>()
+    for(const row of rows)links.set(row.id,[])
+    for(const row of rows){
+      if(row.related && links.has(row.related)){
+        links.get(row.id)!.push(row.related)
+        links.get(row.related)!.push(row.id)
+      }
+    }
+    const docs=rows.map(row=>{
+      const fallback=!/^\d{4}-\d{2}-\d{2}$/.test(row.date)
+      const date=fallback?row.recorded:row.date
+      return {id:row.id,kind:row.kind,title:row.title,subtitle:row.subtitle,symbol:row.symbol||'',
+        text:row.body||'',date,dateLabel:(fallback?'Erfasst am ':'')+date.split('-').reverse().join('.'),
+        links:links.get(row.id)}
+    }).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id))
+    return Response.json(docs,{headers:{'Cache-Control':'private, no-store'}})
+  } catch {
+    return new Response(null,{status:503})
+  }
+}

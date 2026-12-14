@@ -67,7 +67,7 @@ index=5
 nav()
 updateSide()
 applyTheme()
-const routes=['/','/daily-sheet','/watchlist','/trades','/analysis','/journal','/tracking','/journal/rueckblick']
+const routes=['/','/daily-sheet','/watchlist','/trades','/analysis','/journal','/tracking','/archiv']
 function visit(path){if(canLeave())window.parent.location.assign(path)}
 $('#links').onclick=e=>{
  const b=e.target.closest('button')

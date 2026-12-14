@@ -1,0 +1,38 @@
+import { PGlite } from '@electric-sql/pglite'
+import { expect,test,vi } from 'vitest'
+import { GET } from '@/app/archiv/documents/route'
+const db = new PGlite()
+let user:string|null=null
+vi.mock('@/lib/auth',()=>({auth:{api:{getSession:async()=>user?{user:{id:user}}:null}}}))
+vi.mock('next/headers',()=>({headers:async()=>({})}))
+vi.mock('@/lib/db',()=>({pool:{query:(q:string,p:unknown[])=>db.query(q,p)}}))
+test('private document archive separates owners, links and fallback dates',async()=>{
+  try{
+    expect((await GET()).status).toBe(401)
+    user='a'
+    expect((await GET()).status).toBe(503)
+    await db.exec(`
+      CREATE TABLE stock(id int,"userId" text,name text,ticker text);
+      CREATE TABLE trade(id int,"userId" text,"stockId" int,ticker text,notes text,"closedAt" timestamp,"createdAt" timestamp);
+      CREATE TABLE fibonacci_observation(id int,"userId" text,"stockId" int,"tradeId" int,"observedOn" text,
+        "createdAt" timestamp,note text,wave text,status text);
+      CREATE TABLE journal_entry(id int,"userId" text,"tradeId" int,"occurredAt" timestamp,"createdAt" timestamp,
+        situation text,kind text,intention text,action text,thoughts text,reflection text);
+      INSERT INTO stock VALUES(1,'a','Company','X'),(2,'b','private','X');
+      INSERT INTO trade VALUES(1,'a',1,'X','old','2026-03-01','2026-02-01'),
+        (2,'b',2,'X','private','2026-01-01','2026-01-01'),(3,'a',1,'X','hidden',null,'2026-01-01');
+      INSERT INTO fibonacci_observation VALUES(1,'a',1,1,'','2026-03-01','note','B','abgeschlossen');
+      INSERT INTO journal_entry SELECT i,'a',1,'2026-03-01','2026-03-01','Entry','user_note',null,null,null,null FROM generate_series(1,125) i;
+      INSERT INTO journal_entry VALUES(126,'b',2,'2026-03-01','2026-03-01','private','user_note',null,null,null,null);
+    `)
+    const response=await GET()
+    expect(response.headers.get('cache-control')).toContain('no-store')
+    const docs=await response.json()
+    expect(docs).toHaveLength(127)
+    expect(JSON.stringify(docs)).not.toMatch(/private|hidden/)
+    expect(docs.find((d:{id:string})=>d.id==='t1').links).toHaveLength(126)
+    expect(docs.find((d:{id:string})=>d.id==='w1').dateLabel).toBe('Erfasst am 01.03.2026')
+    user='empty'
+    expect(await (await GET()).json()).toEqual([])
+  }finally{await db.close()}
+},30000)

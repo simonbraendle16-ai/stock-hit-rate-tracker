@@ -1,0 +1,21 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="styles/archive.css"></head>
+<body><main>
+<header><img alt="" src="assets/images/7-1.png"><img alt="" src="assets/images/7-2.png">
+<div class="kicker">The Trading Desk</div><h1>Archiv</h1><p>Deine Dokumentationen</p>
+<div class="gallery"><button id="prev" aria-label="Vorheriges Bild">‹</button><button id="pause">Ⅱ</button><button id="next" aria-label="Nächstes Bild">›</button></div></header>
+<div id="tabs" role="tablist" aria-label="Archivbereiche"></div>
+<div class="tools"><label id="find"><input type="search" id="query" aria-label="Archiv durchsuchen" placeholder="Kürzel, Unternehmen oder Text suchen" autocomplete="off"></label>
+<button id="filter" aria-expanded="false" aria-controls="filters">Filter</button></div>
+<form id="filters" hidden autocomplete="off">
+<label>Von <input type="date" id="from"></label><label>Bis <input type="date" id="until"></label>
+<label><input type="checkbox" id="image"> Mit Bild</label><label><input type="checkbox" id="linked"> Mit Verknüpfung</label>
+</form>
+<div id="chips"></div><div id="status" role="status"></div>
+<section role="tabpanel" id="cards"></section><button id="more">Weitere laden</button>
+</main>
+<dialog id="reader" aria-labelledby="heading">
+<div class="head"><button id="back">‹ Zurück</button><span id="kind"></span><button id="close" aria-label="Schließen">×</button></div>
+<div id="scroll"><h2 id="heading"></h2><div id="meta"></div><p id="copy"></p>
+<div id="viewer" hidden><div id="tools"><button id="minus" aria-label="Verkleinern">−</button><output id="scale"></output><button id="plus" aria-label="Vergrößern">+</button><button id="actual">1:1</button><button id="fit">Einpassen</button><button id="expand">⛶ Großansicht</button></div><div id="viewport"><img id="picture" alt="Bild zum Eintrag" draggable="false"></div></div>
+<button id="source"></button><div id="relations"></div></div>
+</dialog><script src="scripts/archive.js"></script></body></html>
