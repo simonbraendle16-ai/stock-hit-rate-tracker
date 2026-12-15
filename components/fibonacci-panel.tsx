@@ -89,6 +89,7 @@ import {
 } from "@/lib/fibonacci-workspace";
 type Instrument = { id: number; name: string; ticker: string; market: string };
 type Props = {
+  entryOnly?: boolean;
   workspace?: "collection";
   tradeCoverage?: TradeResearchRow[];
   observations: FibObservation[];
@@ -159,6 +160,7 @@ export function FibonacciPanel({
   histories = [],
   tradeCoverage = [],
   workspace,
+  entryOnly = false,
 }: Props) {
   const [observations, setObservations] = useState(initialObservations);
   useEffect(() => setObservations(initialObservations), [initialObservations]);
@@ -273,6 +275,23 @@ export function FibonacciPanel({
     a.click();
     URL.revokeObjectURL(url);
   };
+  if (entryOnly) {
+    return (
+      <CategoricalFibForm
+        onSaved={savedObservation}
+        observations={observations}
+        trades={tradeCoverage}
+        instruments={instruments}
+        stockId={stockId || filters.stockId}
+        existing={null}
+        defaults={filters}
+        close={() => {
+          if (window.parent === window) window.location.assign("/analysis");
+          else window.parent.postMessage("desk:close-observation", window.location.origin);
+        }}
+      />
+    );
+  }
   return (
     <section
       id="fibonacci"

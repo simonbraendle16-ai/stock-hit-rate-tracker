@@ -963,3 +963,14 @@ body:has(.desk-entry) > .app-backdrop,
   border-radius: 10px;
 }
 .desk-entry .cockpit-nav-item[data-active=true] { color: var(--primary); border-radius: 12px; box-shadow: none; }
+
+.wave-entry > form { flex: 1; min-height: 0; }
+.wave-entry > form > div:first-child { scrollbar-color: var(--primary) #111; }
+.wave-entry fieldset { gap: 1.25rem; }
+.wave-entry [data-slot="field-group"] { padding: clamp(12px,2vw,22px); background: var(--card); border: 1px solid var(--border); border-radius: 16px; }
+.wave-entry [data-slot="field-label"] { color: #e4efed; }
+.wave-entry [data-slot="button"] { border-radius: 12px; }
+@media (max-height: 480px) {
+  .wave-entry { overflow: auto; }
+  .wave-entry > form { min-height: 360px; }
+}

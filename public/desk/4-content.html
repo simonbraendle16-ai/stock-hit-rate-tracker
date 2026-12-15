@@ -160,6 +160,14 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
  .mood-legend p,.mood-legend small{display:block;font-size:14px;margin:6px 0;color:#ddd}
 }
 
+</style><style>
+dialog:has(#wave-entry){width:min(1080px,96vw);max-width:96vw;height:min(940px,94dvh);max-height:94dvh;padding:0;background:#000;border:1px solid #ffffff30;color:#f6faf9;overflow:hidden}
+dialog[open]:has(#wave-entry){display:flex;flex-direction:column}
+dialog:has(#wave-entry)>.line{padding:16px clamp(14px,3vw,32px);border-bottom:1px solid #ffffff21;flex:none;background:#0b0e0e}
+dialog:has(#wave-entry) #modalTitle{font-size:clamp(21px,3vw,30px);margin:0}
+dialog:has(#wave-entry) #close{color:var(--a,#36ffe5);width:40px;height:40px}
+dialog:has(#wave-entry) #message{flex:1;min-height:0;padding:0}
+#wave-entry{display:block;width:100%;height:100%;border:0}
 </style></head><body data-page="4"><button id="toggle" aria-label="Seitenleiste schließen" aria-controls="nav"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M9 3v18"/></svg></button>
 <aside id="nav"><div class="logo"><svg viewBox="0 0 60 64"><path d="M30 2v14m-6-8h12M13 57V34Q13 27 30 16Q47 27 47 34V57M23 57V44Q30 31 37 44V57M4 57V30l8-5M56 57V30l-8-5"/></svg>The Trading Desk</div>
 <a href="Stock-Market.html"><svg viewBox="0 0 24 24"><path d="M2 11L12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg>Startseite</a>
@@ -180,11 +188,15 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const modal=$('dialog');
+window.addEventListener('message',event=>{
+ const frame=document.getElementById('wave-entry')
+ if(frame && modal.open && event.source===frame.contentWindow && event.origin===parent.location.origin && event.data==='desk:close-observation')modal.close()
+});
 function pref(){}
 function dialog(title,html){$('#modalTitle').textContent=title;$('#message').innerHTML=html;modal.showModal()}
 $('#close').onclick=()=>modal.close(); modal.onclose=()=>{if(modal.querySelector('iframe'))parent.location.reload()};
 modal.onclick=e=>{const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()};
-$('.open').onclick=()=>dialog('Welle erfassen','<iframe title="Welle erfassen" src="/analysis/entry" style="width:100%;height:72vh;border:0"></iframe>');
+$('.open').onclick=()=>dialog('Welle erfassen','<iframe id="wave-entry" title="Welle erfassen" src="/analysis/entry"></iframe>');
 function collapse(x){document.body.classList.toggle('closed',x);$('#nav').inert=x;$('#toggle').setAttribute('aria-expanded',!x);$('#toggle').setAttribute('aria-label','Seitenleiste '+(x?'öffnen':'schließen'));pref('side',x)}
 $('#toggle').onclick=()=>collapse(!$('#nav').inert);collapse(pref('side')==='true'||innerWidth<740);
 const months=parent.sessionData.waves.months,year=parent.sessionData.waves.year,dates='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
