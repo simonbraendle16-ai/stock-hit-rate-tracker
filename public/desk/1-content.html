@@ -321,6 +321,7 @@ const retry = document.createElement('button');
 retry.textContent = 'Erneut versuchen';
 retry.hidden = true;
 moodStatus.after(retry);
+let localMood = false;
 let moodDate;
 let queue = Promise.resolve();
 let pendingSaves=0;
@@ -343,6 +344,7 @@ async function loadMood() {
     if (!response.ok) throw new Error('Check-in unavailable');
     const { date, answers, states, revision } = await response.json();
     if (moodDate !== date) {
+      localMood = false;
       moodDate = date;
       moodRevision = revision;
       moodConflict = false;
@@ -356,7 +358,9 @@ async function loadMood() {
     setControls(true);
   } catch {
     if (!moodDate) {
-      moodStatus.textContent = 'Der Tagesstand konnte nicht geladen werden.';
+      localMood = true;
+      setControls(true);
+      moodStatus.textContent = 'Tagesstand nicht geladen. Auswahl nur in diesem Fenster, nicht gespeichert.';
       retry.hidden = false;
     }
   } finally {
@@ -365,6 +369,7 @@ async function loadMood() {
 }
 
 function saveMood(patch) {
+  if (!moodDate) return;
   const date = moodDate;
   pendingSaves++;
   queue = queue.then(async () => {
@@ -402,7 +407,13 @@ function saveMood(patch) {
 
 retry.addEventListener('click', () => {
   if (moodDate) saveMood({});
-  else void loadMood();
+  else {
+    if (loading) return;
+    if (localMood && (selects.some(s => s.value !== '') || moodInputs.some(i => i.checked)) &&
+        !confirm('Beim erfolgreichen Laden wird die ungespeicherte Auswahl ersetzt. Fortfahren?')) return;
+    setControls(false);
+    void loadMood();
+  }
 });
 setControls(false);
 void loadMood();
@@ -410,7 +421,7 @@ const checkDay = () => {
   const localDay = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Europe/Berlin', dateStyle: 'short',
   }).format(new Date());
-  if (localDay !== moodDate) void loadMood();
+  if (!localMood && localDay !== moodDate) void loadMood();
 };
 window.addEventListener('focus', checkDay);
 setInterval(checkDay, 15000);
