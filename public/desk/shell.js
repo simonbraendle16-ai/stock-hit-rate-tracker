@@ -106,7 +106,8 @@ async function load(){
  if(index===3){
   const res=await fetch('/desk-data/trades')
   if(!res.ok)throw Error()
-  const {rows,accounts}=await res.json()
+  const {rows:entries,accounts}=await res.json()
+  const rows=entries.filter(entry=>entry.status==='geplant'||entry.status==='aktiv')
   session.trades=rows
   session.accounts=accounts
   $('#depot').onclick=()=>{

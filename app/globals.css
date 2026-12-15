@@ -918,3 +918,48 @@ body > .app-backdrop {
     animation: ring-idle 7s linear infinite;
   }
 }
+
+/* Desk presentation for the two existing entry pages, including portalled menus. */
+.cockpit-brand .desk-title { display: none; }
+body:has(.desk-entry) {
+  --background: #000;
+  --foreground: #f6faf9;
+  --card: #0b0e0e;
+  --card-foreground: var(--foreground);
+  --muted: #131818;
+  --muted-foreground: #afbcbb;
+  --secondary: #182221;
+  --secondary-foreground: var(--foreground);
+  --border: #ffffff21;
+  --input: #ffffff38;
+  --primary: #36ffe5;
+  --primary-foreground: #001511;
+  --accent: #0c2622;
+  --accent-foreground: var(--primary);
+  --popover: #0b1010;
+  --popover-foreground: var(--foreground);
+  --ring: var(--primary);
+  background: #000;
+  color: var(--foreground);
+  font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+}
+body:has(.desk-entry) > .app-backdrop,
+.desk-entry .classic-title, .desk-entry .cockpit-logo svg { display: none; }
+.desk-entry .cockpit-brand .desk-title { display: inline; color: var(--primary); }
+.desk-entry .cockpit-logo {
+  background: url('/desk/temple.svg') center/contain no-repeat;
+  box-shadow: none;
+  border-radius: 0;
+}
+.desk-entry :is(.font-heading,.font-mono,.cockpit-brand,h2,h3) { font-family: inherit; }
+.desk-entry :is(.panel,[data-slot="card"]) {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: none;
+}
+.desk-entry :is(input:not([type=checkbox],[type=radio]),textarea,select,[data-slot="select-trigger"]) {
+  background-color: #090b0b;
+  border-radius: 10px;
+}
+.desk-entry .cockpit-nav-item[data-active=true] { color: var(--primary); border-radius: 12px; box-shadow: none; }

@@ -13,7 +13,8 @@ export function CockpitFrame({ account, moneyIssue }: { account: ReactNode; mone
       <div className="cockpit-top">
         <Link href="/" className="cockpit-brand">
           <span className="cockpit-logo"><Activity aria-hidden="true" /></span>
-          <span>Trading Cockpit</span>
+          <span className="classic-title">Trading Cockpit</span>
+          <span className="desk-title">The Trading Desk</span>
         </Link>
         <div className="cockpit-account">{account}</div>
       </div>
