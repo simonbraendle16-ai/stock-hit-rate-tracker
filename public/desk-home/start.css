@@ -102,3 +102,16 @@ header img,#scene img,#photos img{transition:opacity 1s ease!important}
 
 
 :host{display:block;overflow:clip}#photos.first-paint img{transition:none!important}
+
+/* Shared 24-hour scale and three city lanes */
+#world{container-type:inline-size}
+#timeline{position:relative;margin:18px 6px 0}
+#scale{height:31px;margin:0 0 10px}
+#scale span{font-size:clamp(10px,2cqw,13px);font-variant-numeric:tabular-nums}
+#cities{display:grid;grid-template-columns:1fr;gap:8px;background:repeating-linear-gradient(90deg,#ffffff17 0 1px,transparent 1px 12.5%)}
+#timeline #cities>div{position:relative;border:0;background:none;padding:0;height:clamp(38px,7cqw,50px)}
+#cities b{position:absolute;inset-block:0;display:grid;place-items:center;border-radius:999px;border:1px solid color-mix(in srgb,var(--a) 65%,transparent);background:color-mix(in srgb,var(--a) 15%,#08171b);font-weight:500;box-sizing:border-box}
+#cities span{position:relative;z-index:2;letter-spacing:normal;color:var(--a);text-shadow:0 1px 3px #031618,0 0 4px #031618;display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:clamp(12px,2.4cqw,17px)}
+#cities time{margin:0;font:inherit;color:white;font-variant-numeric:tabular-nums}
+#timeline #needle{top:22px;bottom:-6px;z-index:1;opacity:.86;pointer-events:none;transform:translateX(-1px)}
+@container (max-width:440px){#cities span{flex-direction:column;gap:0;line-height:1.2;font-size:12px}}

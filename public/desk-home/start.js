@@ -53,8 +53,44 @@
         label.textContent=String(n).padStart(2,'0')
         this.find('#scale').append(label)
       }
+      // Daily city hours, not a live market status. Use browser wall time for the shared axis.
+      const rows=cities.map((time,i)=>{
+        const row=time.parentElement
+        const caption=document.createElement('span')
+        caption.append(...row.childNodes)
+        row.append(caption)
+        return {row,caption,start:[9,8,8][i],clock:clocks[i+1]}
+      })
+      let day
+      const drawDay=now=>{
+        const date=new Date(now)
+        const label=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+        for(const {row,caption,start,clock} of rows){
+          const ranges=[]
+          for(let m=0;m<1440;m+=15){
+            date.setHours(0,m,0,0)
+            const hour=Number(clock.format(date).slice(0,2))
+            if(hour<start||hour>=start+9)continue
+            const last=ranges.at(-1)
+            if(last&&last.end===m)last.end+=15
+            else ranges.push({begin:m,end:m+15})
+          }
+          row.replaceChildren()
+          let widest=0
+          for(const {begin,end} of ranges){
+            const bar=document.createElement('b')
+            bar.style.left=begin/14.4+'%'
+            bar.style.width=(end-begin)/14.4+'%'
+            if(end-begin>widest){bar.append(caption);widest=end-begin}
+            row.append(bar)
+          }
+          row.title=ranges.map(r=>label(r.begin)+' – '+label(r.end)).join(', ')+' · Ortszeit'
+          caption.setAttribute('aria-label',caption.firstChild.textContent+' '+row.title)
+        }
+      }
       this.tick=()=>{
         const now=new Date()
+        if(day!==now.toDateString()){day=now.toDateString();drawDay(now)}
         this.find('#here').textContent=clocks[0].format(now)+' · Ortszeit'
         this.find('#needle').style.left=(now.getHours()*3600+now.getMinutes()*60+now.getSeconds())/864+'%'
         cities.forEach((time,i)=>{ time.textContent=clocks[i+1].format(now) })

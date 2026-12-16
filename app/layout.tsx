@@ -46,26 +46,15 @@ const plexMono = localFont({
 })
 
 export const metadata: Metadata = {
-  title: 'Trading Cockpit – Disziplin & Trefferquote',
+  title: 'The Trading Desk',
   description:
     'Plane Trades nach Elliott-Wellen, führe sie diszipliniert nach Mark Douglas aus und tracke Disziplin-Score, Trefferquote und Erwartungswert.',
-  generator: 'v0.app',
   icons: {
     icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
+      { url: '/desk-icon.png', sizes: '64x64', type: 'image/png' },
+      { url: '/desk-icon.svg', sizes: 'any', type: 'image/svg+xml' },
     ],
-    apple: '/apple-icon.png',
+    apple: '/desk-apple.png',
   },
 }
 
