@@ -241,11 +241,74 @@ function JournalSearch({notes, trades}: {notes: NoteOption[]; trades: TradeOptio
   </section>
 }
 
+const reflectionQuestions = [
+  'Welche Situation beschäftigt mich gerade?',
+  'Wie fühle ich mich dabei?',
+  'Wie gehe ich damit um, wenn ich falschliege?',
+  'Was kann ich selbst beeinflussen und was liegt außerhalb meiner Kontrolle?',
+  'Wie gehe ich damit um, wenn etwas Unerwartetes passiert?',
+]
+
+function PersonalReflection() {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
+  const [message, setMessage] = useState('')
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const data = new FormData(form)
+    const answers = reflectionQuestions.map((_, i) => String(data.get('answer'+i) ?? '').trim())
+    const missing = answers.findIndex(answer => !answer)
+    if (missing !== -1) {
+      setMessage('Bitte beantworte noch Frage '+(missing+1)+'.')
+      form.querySelectorAll('textarea')[missing].focus()
+      return
+    }
+    startTransition(async () => {
+      try {
+        await createJournalEntry({
+          kind: 'user_note', tradeId: null, occurredAt: undefined,
+          situation: 'Persönliche Reflexion · '+answers[0],
+          intention: '', action: '', thoughts: '', ruleRef: '', sourceRefs: [],
+          reflection: reflectionQuestions.slice(1).map((question,i) => question+'\n'+answers[i+1]).join('\n\n'),
+        })
+        form.reset()
+        delete form.dataset.journalDraft
+        setMessage('Als persönliche Notiz im Journal gespeichert.')
+        router.refresh()
+      } catch {
+        setMessage('Speichern fehlgeschlagen. Deine Antworten bleiben erhalten.')
+      }
+    })
+  }
+  return (
+    <form className="panel space-y-4 p-4 sm:p-5" onSubmit={submit}
+      onChange={event => { markDraft(event); setMessage('') }}>
+      <h3 className="font-heading text-lg font-semibold">Persönliche Reflexion</h3>
+      <p className="text-sm text-muted-foreground">Ein kurzer Satz pro Frage genügt. Auch „Ich bin mir unsicher“ ist eine Antwort.</p>
+      <fieldset disabled={pending} className="grid gap-3 md:grid-cols-2">
+        {reflectionQuestions.map((question,i) => (
+          <label key={question} className={i === 0 ? 'md:col-span-2' : ''}>
+            <span className="flex items-start gap-2 text-sm"><span className="font-mono text-primary">0{i+1}</span>{question}</span>
+            <textarea className={field+' mt-1'} name={'answer'+i} required rows={2} maxLength={240} />
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
+          {pending ? 'Speichert …' : 'Reflexion speichern'}
+        </button>
+        <span role="status" className="text-sm">{message}</span>
+      </div>
+    </form>
+  )
+}
+
 export function JournalWorkspace({ entries, notes, selectedNote, insights, trades, initialTradeId }: {
   notes: NoteOption[]; selectedNote?: string
   entries: Entry[]; insights: Insight[]; trades: TradeOption[]; initialTradeId: number | null
 }) {
-  const [tab, setTab] = useState<'journal' | 'insights'>('journal')
+  const [tab, setTab] = useState<'journal' | 'insights' | 'reflection'>('journal')
   const [statusFilter, setStatusFilter] = useState('all')
   const visibleEntries = initialTradeId == null ? entries : entries.filter((entry) => entry.tradeId === initialTradeId)
   const visibleInsights = insights.filter((item) => {
@@ -259,12 +322,14 @@ export function JournalWorkspace({ entries, notes, selectedNote, insights, trade
       <div className="flex flex-wrap items-center gap-2">
         <button onClick={() => { if (tab !== 'journal' && allowDiscard()) { setStatusFilter('all'); setTab('journal') } }} aria-pressed={tab === 'journal'} className={`rounded-md border px-3 py-2 font-mono text-xs ${tab === 'journal' ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>Journal · {visibleEntries.length}</button>
         <button onClick={() => { if (tab !== 'insights' && allowDiscard()) setTab('insights') }} aria-pressed={tab === 'insights'} className={`rounded-md border px-3 py-2 font-mono text-xs ${tab === 'insights' ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>Erkenntnisse · {visibleInsights.length}</button>
+        {initialTradeId == null && <button type="button" onClick={() => { if (tab !== 'reflection' && allowDiscard()) setTab('reflection') }}
+          aria-pressed={tab === 'reflection'} className="rounded-md border border-border px-3 py-2 font-mono text-xs aria-pressed:border-primary aria-pressed:text-primary">Reflexion</button>}
         {initialTradeId != null && <a href="/journal" className="ml-auto font-mono text-xs text-muted-foreground hover:text-foreground">Filter: Trade #{initialTradeId} ×</a>}
       </div>
 
-      <JournalSearch key={tab} notes={notes} trades={trades} />
-      {selectedNote && <a className="text-sm text-primary" href="/journal?entries=1">Zurück zu den neuesten Notizen</a>}
-      {tab === 'journal' ? <>
+      {tab !== 'reflection' && <JournalSearch key={tab} notes={notes} trades={trades} />}
+      {tab !== 'reflection' && selectedNote && <a className="text-sm text-primary" href="/journal?entries=1">Zurück zu den neuesten Notizen</a>}
+      {tab === 'reflection' ? <PersonalReflection /> : tab === 'journal' ? <>
         <section className="panel p-4 sm:p-5">
           <h3 className="mb-4 font-heading text-lg font-semibold">Eine Situation festhalten</h3>
           <JournalForm trades={trades} initialTradeId={initialTradeId} />
