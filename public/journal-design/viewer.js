@@ -1,4 +1,4 @@
-function installViewer(document,editor){
+window.installViewer=function installViewer(document,editor){
 const $=s=>document.querySelector(s);
 const vp=$('#viewport'),picture=$('#picture');
 let factor=1,fitting=true,drag=null;

@@ -41,22 +41,7 @@ import {
   type TradeRow,
 } from '@/lib/trade-stats'
 import type { TradeEventRow } from '@/lib/trade-events'
-import {
-  BOT_INTERVALS,
-  compareBotAndTrader,
-  intervalLabel,
-  manualOutcomeRun,
-  preferredInterval,
-  simulateMissedTrade,
-  simulateTrade,
-  type BotOutcome,
-  type BotRun,
-  type BotSkipReason,
-  type BotTrade,
-  type BotTwinEntry,
-  type BotTwinStats,
-  type MissedEntry,
-} from '@/lib/bot-twin'
+import { BOT_INTERVALS, compareBotAndTrader, intervalLabel, manualOutcomeRun, preferredInterval, simulateMissedTrade, simulateTrade, type BotOutcome, type BotRun, type BotTrade, type BotTwinEntry, type BotTwinStats, type MissedEntry } from '@/lib/bot-twin'
 import { loadScopeContext, tradeScopeWhere } from '@/lib/portfolio-context'
 
 // ---------------------------------------------------------------------------
@@ -537,6 +522,7 @@ export async function setBotOutcome(
       throw new Error(
         'Die Tabelle für Nachträge fehlt noch — bitte Migration 0015 anwenden ' +
           '(node scripts/apply-migration.mjs drizzle/0015_bot_twin.sql).',
+        { cause: err },
       )
     }
     throw err

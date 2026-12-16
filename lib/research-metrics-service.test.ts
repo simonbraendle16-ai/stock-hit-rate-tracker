@@ -4,7 +4,7 @@ import {drizzle} from "drizzle-orm/pglite";
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import {NextRequest} from "next/server";
-const state=vi.hoisted(()=>({db:null as any}));
+const state=vi.hoisted(()=>({db: null as import('drizzle-orm/pglite').PgliteDatabase<typeof schema> | null}));
 vi.mock("@/lib/db",()=>({get db(){return state.db}}));
 import * as schema from "./db/schema";
 import {loadTradeCoverage,loadMetricSamples} from "./research-metrics-service";
@@ -23,26 +23,26 @@ beforeAll(async()=>{
  for (const migration of ["0048_fibonacci_observations.sql","0049_fibonacci_research.sql","0050_fibonacci_history.sql","0051_fibonacci_two_hour.sql","0056_fibonacci_evidence.sql"])
    await pg.exec(readFileSync(`drizzle/${migration}`,"utf8"));
  state.db=drizzle(pg,{schema});
- await state.db.insert(schema.user).values([{id:"qa-owner",name:"Synthetic",email:"owner@example.invalid"},{id:"qa-other",name:"Other",email:"other@example.invalid"}]);
- await state.db.insert(schema.portfolio).values([{id:1,userId:"qa-owner",name:"Demo",kind:"demo"},{id:2,userId:"qa-owner",name:"Real",kind:"echtgeld"},{id:3,userId:"qa-other",name:"Foreign",kind:"demo"}]);
- await state.db.insert(schema.stock).values([{id:1,userId:"qa-owner",name:"Synthetic",ticker:"TEST",market:"aktien"},{id:2,userId:"qa-other",name:"Foreign",ticker:"FOREIGN",market:"aktien"}]);
+ await state.db!.insert(schema.user).values([{id:"qa-owner",name:"Synthetic",email:"owner@example.invalid"},{id:"qa-other",name:"Other",email:"other@example.invalid"}]);
+ await state.db!.insert(schema.portfolio).values([{id:1,userId:"qa-owner",name:"Demo",kind:"demo"},{id:2,userId:"qa-owner",name:"Real",kind:"echtgeld"},{id:3,userId:"qa-other",name:"Foreign",kind:"demo"}]);
+ await state.db!.insert(schema.stock).values([{id:1,userId:"qa-owner",name:"Synthetic",ticker:"TEST",market:"aktien"},{id:2,userId:"qa-other",name:"Foreign",ticker:"FOREIGN",market:"aktien"}]);
  const base={userId:"qa-owner",stockId:1,ticker:"TEST",entryPrice:100,stopLoss:90,takeProfit:120,investedAmount:100,positionSize:1,direction:"long",status:"abgeschlossen",result:"gewinn",actualExitPrice:120,feeEntry:0,feeExit:0,quoteCurrency:"EUR",accountCurrency:"EUR",quoteToAccountRate:1};
- await state.db.insert(schema.trade).values([
+ await state.db!.insert(schema.trade).values([
   {...base,id:1,portfolioId:1,tradedWithMoney:true}, // stale field; depot wins
   {...base,id:2,portfolioId:2,tradedWithMoney:false,result:"verlust",actualExitPrice:90},
   {...base,id:3,portfolioId:3,tradedWithMoney:false}, // own trade pointing at foreign depot
   {...base,id:4,portfolioId:1,userId:"qa-other"}, // foreign trade pointing at own depot
   {...base,id:5,portfolioId:1,status:"geplant",result:null,actualExitPrice:null},
  ]);
- const obs={userId:"qa-owner",stockId:1,wave:"4",degree:"Minor",timeframe:"1d",observedOn:"2026-01-01",status:"laufend",percent:null,note:"Synthetic",measurementKind:"retracement"};
+ const obs={userId:"qa-owner",stockId:1,wave:"4",degree:"Minor",timeframe:"1d",observedOn:"2026-01-01",status:"laufend",percent:null,note:"Synthetic",measurementKind:"retracement"} as const;
  const context="00000000-0000-4000-8000-000000000100";
- await state.db.insert(schema.fibonacciObservation).values([
+ await state.db!.insert(schema.fibonacciObservation).values([
   {...obs,id:"00000000-0000-4000-8000-000000000101",contextId:context,tradeId:1,evidence:{reachedLevels:[50],provenance:"Synthetic"}},
   {...obs,id:"00000000-0000-4000-8000-000000000102",contextId:context,measurementKind:"expansion",measurementBasis:"Synthetic measured expansion",tradeId:1,status:"abgeschlossen",hypotheticalOutcome:"gewinn",evidence:{hypotheticalCRV:5,provenance:"Synthetic"}},
   {...obs,id:"00000000-0000-4000-8000-000000000103",contextId:"00000000-0000-4000-8000-000000000103",tradeId:3},
   {...obs,id:"00000000-0000-4000-8000-000000000104",contextId:context,userId:"qa-other",stockId:2,tradeId:null},
  ]);
- await state.db.insert(schema.assistantApiToken).values({userId:"qa-owner",name:"Synthetic",tokenHash:hashToken(token),scopes:["trades:read"]});
+ await state.db!.insert(schema.assistantApiToken).values({userId:"qa-owner",name:"Synthetic",tokenHash:hashToken(token),scopes:["trades:read"]});
 },30000);
 afterAll(async()=>{await pg?.close()});
 it("derives kind from owned depots, exposes mismatches, excludes foreign links, and never repairs data",async()=>{

@@ -400,6 +400,7 @@ export async function setWatchlistSection(
     if (isMissingColumn(err)) {
       throw new Error(
         'Watchlist-Sektionen benötigen die DB-Migration 0009 — bitte einmal `pnpm db:push` ausführen.',
+        { cause: err },
       )
     }
     throw err
@@ -435,6 +436,7 @@ export async function setStockReviewed(stockId: number, gesehen: boolean): Promi
       throw new Error(
         'Die Wochenrunde benötigt die DB-Migration 0035 — bitte einmal ' +
           '`node scripts/apply-migration.mjs` ausführen.',
+        { cause: err },
       )
     }
     throw err

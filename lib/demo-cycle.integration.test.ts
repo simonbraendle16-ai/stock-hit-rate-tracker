@@ -7,18 +7,18 @@ import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core'
 import * as schema from './db/schema'
 import { NextRequest } from 'next/server'
 
-const state=vi.hoisted(()=>({ database:null as any, collect:vi.fn(),failAfterBook:false,processErrors:0,receipt:true,advance:0 }))
-vi.mock('@/lib/db',()=>({get db(){return state.database},inDatabaseTransaction:async(fn:()=>Promise<unknown>)=>state.database.transaction(fn),withDatabaseDeadline:async(_deadline:number,fn:()=>Promise<unknown>)=>fn()}))
-vi.mock('@/lib/market-data/cached',()=>({getCachedCandles:async(symbol:string,_market:string,_interval:string,opts:any)=>{
+const state=vi.hoisted(()=>({ database:null as import('drizzle-orm/pglite').PgliteDatabase<typeof schema>|null, collect:vi.fn(),failAfterBook:false,processErrors:0,receipt:true,advance:0 }))
+vi.mock('@/lib/db',()=>({get db(){return state.database},inDatabaseTransaction:async(fn:()=>Promise<unknown>)=>state.database!.transaction(fn),withDatabaseDeadline:async(_deadline:number,fn:()=>Promise<unknown>)=>fn()}))
+vi.mock('@/lib/market-data/cached',()=>({getCachedCandles:async(symbol:string,_market:string,_interval:string,opts:{storedOnly?:boolean;provider:string;since?:number;limit:number})=>{
   if(!opts.storedOnly){await state.collect(symbol,opts);vi.setSystemTime(Date.now()+state.advance);return Object.assign([],{...(state.receipt?{automaticProof:{key:`${opts.provider}|${_market}|${symbol}|5min`,completedAt:new Date().toISOString()}}:{})})}
   const {sql}=await import('drizzle-orm')
-  const rows=await state.database.execute(sql`SELECT * FROM candle_cache WHERE symbol=${symbol} AND interval='5min' AND time>=${opts.since??0} ORDER BY time LIMIT ${opts.limit}`)
+  const rows=await state.database!.execute(sql`SELECT * FROM candle_cache WHERE symbol=${symbol} AND interval='5min' AND time>=${opts.since??0} ORDER BY time LIMIT ${opts.limit}`)
   return rows.rows
 }}))
 vi.mock('@/lib/market-data/candle-store',()=>({
-  readStoredCandles:async(symbol:string,_interval:string,opts:any)=>{
+  readStoredCandles:async(symbol:string,_interval:string,opts:{before:number;limit:number})=>{
     const {sql}=await import('drizzle-orm')
-    const rows=await state.database.execute(sql`SELECT * FROM candle_cache WHERE symbol=${symbol} AND interval='5min' AND time<${opts.before} ORDER BY time DESC LIMIT ${opts.limit}`)
+    const rows=await state.database!.execute(sql`SELECT * FROM candle_cache WHERE symbol=${symbol} AND interval='5min' AND time<${opts.before} ORDER BY time DESC LIMIT ${opts.limit}`)
     return rows.rows.reverse()
   },pruneStoredCandles:vi.fn(async()=>0),
 }))
@@ -32,15 +32,15 @@ const scope={userId:'isolated',portfolioId:1}
 beforeAll(async()=>{
   pg=new PGlite()
   await pg.exec("SET TIME ZONE 'UTC'")
-  const database=drizzle(pg,{schema}),ambient=new AsyncLocalStorage<any>()
+  const database=drizzle(pg,{schema}),ambient=new AsyncLocalStorage<import('drizzle-orm/pglite').PgliteDatabase<typeof schema>>()
   state.database=new Proxy(database,{get(target,key){
     const active=ambient.getStore()??target
-    if(key==='transaction')return (fn:any)=>active.transaction((tx:any)=>ambient.run(tx,()=>fn(tx)))
+    if(key==='transaction')return (fn:(tx:typeof active)=>Promise<unknown>)=>active.transaction(tx=>ambient.run(tx,()=>fn(tx)))
     const v=Reflect.get(active,key)
-    if(key==='execute')return(q:any)=>{
+    if(key==='execute')return(q:import('drizzle-orm').SQL)=>{
       const query=new PgDialect().sqlToQuery(q)
       if(state.processErrors>0&&query.sql.includes('FROM demo_cycle_state WHERE')&&query.sql.includes('FOR SHARE')){state.processErrors--;throw new Error('isolated SQL read error before booking')}
-      if(state.failAfterBook&&query.sql.includes('SET phase=')&&query.params.some((p:any)=>typeof p==='string'&&p.includes('"status":"booked"'))){state.failAfterBook=false;throw new Error('isolated crash after booking')}
+      if(state.failAfterBook&&query.sql.includes('SET phase=')&&query.params.some((p:unknown)=>typeof p==='string'&&p.includes('"status":"booked"'))){state.failAfterBook=false;throw new Error('isolated crash after booking')}
       return v.call(active,q)
     }
     return typeof v==='function'?v.bind(active):v
@@ -50,7 +50,7 @@ beforeAll(async()=>{
     const c=getTableConfig(table)
     const columns=c.columns.map(col=>{
       const v=col.default
-      const def=v===undefined?'':' DEFAULT '+(typeof v==='string'?`'${v.replaceAll("'","''")}'`:typeof v==='number'||typeof v==='boolean'?String(v):dialect.sqlToQuery(v as any).sql)
+      const def=v===undefined?'':' DEFAULT '+(typeof v==='string'?`'${v.replaceAll("'","''")}'`:typeof v==='number'||typeof v==='boolean'?String(v):dialect.sqlToQuery(v as import('drizzle-orm').SQL).sql)
       return `"${col.name}" ${col.getSQLType()}${col.primary?' PRIMARY KEY':''}${def}`
     })
     for(const pk of c.primaryKeys)columns.push(`PRIMARY KEY (${pk.columns.map(x=>`"${x.name}"`).join(',')})`)
@@ -89,7 +89,7 @@ describe('Persistierter eigener Demozyklus auf isoliertem PostgreSQL',()=>{
       status:'awaiting-data',bookings:0,checkedAt:new Date((base+300)*1000).toISOString(),
       requiredUntil:new Date((base+1200)*1000).toISOString(),sourceFetchedAt:expect.any(String),
     })
-    expect((await pg.query<any>(`SELECT "demoIssue" FROM trade WHERE id=1`)).rows[0].demoIssue).toBeNull()
+    expect((await pg.query<{demoIssue:string|null}>(`SELECT "demoIssue" FROM trade WHERE id=1`)).rows[0].demoIssue).toBeNull()
     expect((await pg.query(`SELECT id FROM trade_event WHERE "tradeId"=1`)).rows).toHaveLength(1)
   })
   it('hält eine echte innere Lücke gesperrt und setzt nach Originalnachlieferung ohne Doppelbuchung fort',async()=>{
@@ -104,7 +104,7 @@ describe('Persistierter eigener Demozyklus auf isoliertem PostgreSQL',()=>{
     await pg.exec(`UPDATE demo_cycle_state SET "nextRunAt"='epoch'`)
     expect(await runDemoCycle(scope)).toMatchObject({completed:true,blocked:0})
     expect((await readDemoCycle(scope))?.results['1']).toMatchObject({status:'checked',checkedAt:new Date((base+300)*1000).toISOString()})
-    expect((await pg.query<any>(`SELECT "demoIssue" FROM trade WHERE id=1`)).rows[0].demoIssue).toBeNull()
+    expect((await pg.query<{demoIssue:string|null}>(`SELECT "demoIssue" FROM trade WHERE id=1`)).rows[0].demoIssue).toBeNull()
     expect(await runDemoCycle(scope)).toMatchObject({processed:false})
     expect((await pg.query(`SELECT id FROM trade_event WHERE "tradeId"=1`)).rows).toHaveLength(1)
     expect(state.collect).toHaveBeenCalledTimes(2)
@@ -120,20 +120,20 @@ describe('Persistierter eigener Demozyklus auf isoliertem PostgreSQL',()=>{
     await pg.exec(`UPDATE trade SET status='geplant',"tradeKind"='langfristig',"openedAt"=NULL,"planContext"=NULL,"elliottInvalidation"=NULL,"preTradeAnswered"=false WHERE id=1;
       DELETE FROM trade_event WHERE "tradeId"=1;`)
     expect(await runDemoCycle(scope)).toMatchObject({completed:true,blocked:0})
-    expect((await pg.query(`SELECT type FROM trade_event WHERE "tradeId"=1 ORDER BY id`)).rows.map((r:any)=>r.type)).toEqual(['eroeffnet','teilverkauf','geschlossen'])
+    expect((await pg.query<{type:string}>(`SELECT type FROM trade_event WHERE "tradeId"=1 ORDER BY id`)).rows.map(r=>r.type)).toEqual(['eroeffnet','teilverkauf','geschlossen'])
     expect((await pg.query(`SELECT "planContext","elliottInvalidation","preTradeAnswered" FROM trade WHERE id=1`)).rows[0]).toEqual({planContext:null,elliottInvalidation:null,preTradeAnswered:false})
   })
   it('bucht Teilziel und Abschluss einmal, mit Provenienz; fremdes Depot bleibt unverändert',async()=>{
     const report=await runDemoCycle(scope)
     expect(report,JSON.stringify(await readDemoCycle(scope))).toMatchObject({completed:true,blocked:0})
-    const events=(await pg.query<any>(`SELECT * FROM trade_event WHERE "tradeId"=1 ORDER BY id`)).rows
+    const events=(await pg.query<{type:string;quantity:number;price:number;payload:string}>(`SELECT * FROM trade_event WHERE "tradeId"=1 ORDER BY id`)).rows
     expect(events.map(e=>[e.type,e.quantity,e.price])).toEqual([['eroeffnet',100,100],['teilverkauf',40,110],['geschlossen',60,120]])
-    expect(JSON.parse(events[1].payload)).toMatchObject({cycleId:(report as any).cycleId,kursquelle:{provider:'binance',symbol:'TESTUSDT'},tradeVersion:1})
-    expect((await pg.query<any>(`SELECT status FROM trade WHERE id=2`)).rows[0].status).toBe('aktiv')
+    expect(JSON.parse(events[1].payload)).toMatchObject({cycleId:'cycleId' in report ? report.cycleId : undefined,kursquelle:{provider:'binance',symbol:'TESTUSDT'},tradeVersion:1})
+    expect((await pg.query<{status:string}>(`SELECT status FROM trade WHERE id=2`)).rows[0].status).toBe('aktiv')
     expect(await runDemoCycle(scope)).toMatchObject({processed:false})
     expect((await pg.query(`SELECT id FROM trade_event WHERE "tradeId"=1`)).rows).toHaveLength(3)
     expect(state.collect).toHaveBeenCalledTimes(1)
-    const tick=(await pg.query<any>(`SELECT report FROM demo_cycle_tick WHERE outcome='completed'`)).rows[0].report
+    const tick=(await pg.query<{report:{results:Record<string,unknown>;cutoff:string}}>(`SELECT report FROM demo_cycle_tick WHERE outcome='completed'`)).rows[0].report
     expect(tick.results['1']).toMatchObject({status:'booked',bookings:2})
     expect(tick.cutoff).toBe(new Date((base+300)*1000).toISOString())
   })
@@ -162,7 +162,7 @@ describe('Persistierter eigener Demozyklus auf isoliertem PostgreSQL',()=>{
   it('kennzeichnet manuelle Wiederherstellung getrennt und erfindet keinen automatischen Aufruf',async()=>{
     await runDemoCycle(scope,'manual')
     expect((await readDemoCycle(scope))?.lastAutomaticAt).toBeNull()
-    expect((await pg.query<any>(`SELECT trigger,outcome FROM demo_cycle_tick`)).rows).toEqual([{trigger:'manual',outcome:'completed'}])
+    expect((await pg.query<{trigger:string;outcome:string}>(`SELECT trigger,outcome FROM demo_cycle_tick`)).rows).toEqual([{trigger:'manual',outcome:'completed'}])
   })
   it('führt nach einem Absturz zwischen Buchung und Fortschrittsmeldung kein Ziel doppelt aus',async()=>{
     // Stop after the trade transaction committed, before the cycle result saved.
@@ -218,10 +218,10 @@ describe('Persistierter eigener Demozyklus auf isoliertem PostgreSQL',()=>{
     const result=(await readDemoCycle(scope))?.results['1']
     expect(result).toMatchObject({status:'blocked',bookings:0})
     expect(result?.reason).toMatch(/Deckung|Einschuss|Kapital/)
-    const events=(await pg.query<any>(`SELECT type,quantity,payload FROM trade_event WHERE "tradeId"=1`)).rows
+    const events=(await pg.query<{type:string;quantity:number;price:number;payload:string}>(`SELECT type,quantity,payload FROM trade_event WHERE "tradeId"=1`)).rows
     expect(events).toHaveLength(1);expect(events[0].quantity).toBe(0)
     expect(JSON.parse(events[0].payload)).toMatchObject({grund:'ungedeckt',cycleId:expect.any(String)})
-    expect((await pg.query<any>(`SELECT status FROM trade WHERE id=1`)).rows[0].status).toBe('abgebrochen')
+    expect((await pg.query<{status:string}>(`SELECT status FROM trade WHERE id=1`)).rows[0].status).toBe('abgebrochen')
   })
   it('schließt aktivierte eigene Depots im alten Zeitgeber aus',async()=>{
     const report=await runDemoFills({legacyScheduled:true})
@@ -247,7 +247,7 @@ describe('Gemeinsame Abrufreservation',()=>{
     await expect(reserveAutomaticCandles(key,100)).rejects.toThrow('bereits gesammelt')
     await finishAutomaticCandles(key,first.token!,null)
     expect((await reserveAutomaticCandles(key,200)).reused).toBe(true)
-    expect((await pg.query<any>('SELECT attempts FROM automatic_candle_budget')).rows[0].attempts).toBe(1)
+    expect((await pg.query<{attempts:number}>('SELECT attempts FROM automatic_candle_budget')).rows[0].attempts).toBe(1)
     await expect(reserveAutomaticCandles(key,50)).rejects.toThrow('ältere')
   })
   it('verweigert mehr als 150 automatische Versuche pro Stunde',async()=>{
@@ -276,11 +276,11 @@ describe('Gemeinsame Abrufreservation',()=>{
     await finishAutomaticCandles(key,third.token!,'isolated failure')
     await pg.exec(`UPDATE automatic_candle_fetch SET "attemptedAt"=now()-interval '6 minutes'`)
     await expect(reserveAutomaticCandles(key)).rejects.toThrow('begrenzt')
-    expect((await pg.query<any>('SELECT attempts FROM automatic_candle_budget')).rows[0].attempts).toBe(3)
+    expect((await pg.query<{attempts:number}>('SELECT attempts FROM automatic_candle_budget')).rows[0].attempts).toBe(3)
   })
   it('hält das konkrete kostenlose Tageskontingent des Spezialanbieters ein',async()=>{
     await pg.exec(`INSERT INTO automatic_provider_day(provider,day,attempts)VALUES('twelvedata',current_date,800)`)
     await expect(reserveAutomaticCandles('twelvedata|rohstoffe|XAUUSD|5min')).rejects.toThrow('Quellenkontingent')
-    expect((await pg.query<any>('SELECT attempts FROM automatic_candle_budget')).rows).toHaveLength(0)
+    expect((await pg.query<{attempts:number}>('SELECT attempts FROM automatic_candle_budget')).rows).toHaveLength(0)
   })
 })

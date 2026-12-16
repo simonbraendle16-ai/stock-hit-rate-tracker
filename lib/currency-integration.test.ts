@@ -22,10 +22,10 @@ import { manualPositionSize } from './trade-form-size'
 import { revalidatePath } from 'next/cache'
 import { loadScopeContext, schreibeScope } from './portfolio-context'
 
-const state = vi.hoisted(() => ({ db: null as any }))
+const state = vi.hoisted(() => ({ db: null as import('drizzle-orm/pglite').PgliteDatabase<typeof schema> | null }))
 vi.mock('@/lib/db', () => ({ get db() { return state.db }, inDatabaseTransaction: async (callback: () => Promise<unknown>) => {
-  const outer = state.db
-  return outer.transaction(async (tx: any) => { state.db = tx; try { return await callback() } finally { state.db = outer } })
+  const outer = state.db!
+  return outer.transaction(async (tx) => { state.db = tx; try { return await callback() } finally { state.db = outer } })
 } }))
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: async () => ({ user: { id: 'currency-test' } }) } } }))
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
@@ -46,7 +46,7 @@ const body = () => ({ planContext: context, elliottInvalidation: 769, portfolioI
 const request = (raw: object, key: string, bearer = token) => new NextRequest('http://localhost/api/assistant/v1/trades', {
   method: 'POST', headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json', 'idempotency-key': key }, body: JSON.stringify(raw),
 })
-const getTrade = async (id: number) => (await state.db.select().from(schema.trade).where(eq(schema.trade.id, id)))[0]
+const getTrade = async (id: number) => (await state.db!.select().from(schema.trade).where(eq(schema.trade.id, id)))[0]
 
 beforeAll(async () => {
   pg = new PGlite() // local WASM PostgreSQL, no network and no DATABASE_URL
@@ -56,7 +56,7 @@ beforeAll(async () => {
   // portfolio.currency is nullable; user_settings.currency has a default and is preserved.
   await pg.exec(before)
   state.db = drizzle(pg, { schema })
-  await state.db.insert(schema.user).values([{ id: 'currency-test', name: 'Isolated', email: 'isolated@example.invalid' }, { id: 'other-test', name: 'Other', email: 'other@example.invalid' }])
+  await state.db!.insert(schema.user).values([{ id: 'currency-test', name: 'Isolated', email: 'isolated@example.invalid' }, { id: 'other-test', name: 'Other', email: 'other@example.invalid' }])
   await pg.exec(`INSERT INTO portfolio ("userId", name, kind) VALUES ('currency-test','Demo','demo'), ('currency-test','Main','echtgeld'), ('other-test','Foreign','demo');
     INSERT INTO trade ("userId","portfolioId",ticker,"entryPrice","stopLoss","takeProfit",direction,"investedAmount","positionSize",notes,"preTradeAnswered")
     SELECT 'currency-test',id,'META',754.43,769,687.15,'short',1056.2,6.999986744959771,'Preserve original',true FROM portfolio WHERE name='Demo';`)
@@ -68,30 +68,30 @@ beforeAll(async () => {
   await pg.exec('ALTER TABLE trade DROP COLUMN "planContext"')
   await pg.exec(readFileSync('drizzle/0046_plan_context.sql', 'utf8'))
   await pg.exec(readFileSync('drizzle/0046_plan_context.sql', 'utf8'))
-  const depots = await state.db.select().from(schema.portfolio)
-  demo = depots.find((p: any) => p.name === 'Demo').id
-  real = depots.find((p: any) => p.name === 'Main').id
-  foreign = depots.find((p: any) => p.name === 'Foreign').id
-  original = (await state.db.select().from(schema.trade))[0].id
+  const depots = await state.db!.select().from(schema.portfolio)
+  demo = depots.find(p => p.name === 'Demo')!.id
+  real = depots.find(p => p.name === 'Main')!.id
+  foreign = depots.find(p => p.name === 'Foreign')!.id
+  original = (await state.db!.select().from(schema.trade))[0].id
   await assignPortfolioCurrency(demo, 'USD')
-  await state.db.update(schema.portfolio).set({ startCapital: 100000 }).where(eq(schema.portfolio.id, demo))
+  await state.db!.update(schema.portfolio).set({ startCapital: 100000 }).where(eq(schema.portfolio.id, demo))
   await assignPortfolioCurrency(real, 'EUR')
-  await state.db.insert(schema.stock).values([{ userId: 'currency-test', ticker: 'META', name: 'Meta', market: 'aktien', resolvedCurrency: 'USD', resolutionStatus: 'ok' },
+  await state.db!.insert(schema.stock).values([{ userId: 'currency-test', ticker: 'META', name: 'Meta', market: 'aktien', resolvedCurrency: 'USD', resolutionStatus: 'ok' },
     { userId: 'currency-test', ticker: 'ES1!', name: 'ES', market: 'rohstoffe', resolvedCurrency: 'USD', resolutionStatus: 'ok' }])
   token = `sat_${'a'.repeat(43)}` // synthetic token exists only in this in-memory database
-  await state.db.insert(schema.assistantApiToken).values({ userId: 'currency-test', name: 'Isolated', tokenHash: hashToken(token), scopes: ['trades:write', 'trades:read'] })
+  await state.db!.insert(schema.assistantApiToken).values({ userId: 'currency-test', name: 'Isolated', tokenHash: hashToken(token), scopes: ['trades:write', 'trades:read'] })
 }, 60000)
 afterAll(async () => { await pg?.close() })
 
 describe('isolated PostgreSQL currency integration', () => {
   it('creates a quick Demo trade from capital without the stale manual quantity and rejects conflicting API input', async () => {
-    const before = await state.db.select({ id: schema.trade.id }).from(schema.trade)
+    const before = await state.db!.select({ id: schema.trade.id }).from(schema.trade)
     const input = { ...body(), tradeKind: 'schnell', positionSize: 7 } as TradeInput
     const rejected = await createTrade(input)
     expect(rejected.ok).toBe(false)
     if (rejected.ok) throw new Error('expected size validation')
     expect(rejected.message).toContain('Positionsgröße und Kapitaleinsatz')
-    expect(await state.db.select({ id: schema.trade.id }).from(schema.trade)).toHaveLength(before.length)
+    expect(await state.db!.select({ id: schema.trade.id }).from(schema.trade)).toHaveLength(before.length)
     const result = await createTrade({ ...input, positionSize: manualPositionSize({
       investedAmount: '1056.2', contracts: '', positionSize: '7',
     }) })
@@ -115,9 +115,9 @@ describe('isolated PostgreSQL currency integration', () => {
     const draft = await response.json()
     expect(draft.preTradeAnswered).toBe(false)
     // The narrative gate is retained outside demo; fixture move creates no event.
-    await state.db.update(schema.trade).set({ portfolioId: real }).where(eq(schema.trade.id, draft.id))
+    await state.db!.update(schema.trade).set({ portfolioId: real }).where(eq(schema.trade.id, draft.id))
     await expect(activateTrade(draft.id, { score: null, tags: [], note: 'Afraid but following plan' }, { createPlanAlerts: false })).rejects.toThrow('Plan noch unvollständig')
-    await state.db.update(schema.trade).set({ portfolioId: demo }).where(eq(schema.trade.id, draft.id))
+    await state.db!.update(schema.trade).set({ portfolioId: demo }).where(eq(schema.trade.id, draft.id))
     draft.version = (await getTrade(draft.id)).version
     const patch = (version: number, bearer = token, source = body().source) => patchPlan(new NextRequest('http://localhost/api/assistant/v1/trades/' + draft.id, {
       method: 'PATCH', headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json', 'x-expected-version': String(version) },
@@ -145,13 +145,13 @@ describe('isolated PostgreSQL currency integration', () => {
     expect(await getTrade(draft.id)).toMatchObject({ status: 'aktiv', planContext: null, elliottInvalidation: null, preTradeAnswered: false })
   })
   it('activates after a recent loss without adding revenge and stores free feelings and original plan', async () => {
-    await state.db.insert(schema.trade).values({ userId: 'currency-test', portfolioId: demo, ticker: 'LOSS', entryPrice: 100, stopLoss: 90, takeProfit: 120,
+    await state.db!.insert(schema.trade).values({ userId: 'currency-test', portfolioId: demo, ticker: 'LOSS', entryPrice: 100, stopLoss: 90, takeProfit: 120,
       direction: 'long', status: 'abgeschlossen', result: 'verlust', closedAt: new Date(Date.now() - 5 * 60000),
       tradedWithMoney: false, actualExitPrice: 90, positionSize: 1, feeEntry: 0, feeExit: 0,
       accountCurrency: 'USD', quoteCurrency: 'USD', quoteToAccountRate: 1 })
     const response = await POST(request(body(), '20000000-0000-4000-8000-000000000002'))
     const saved = await response.json()
-    await state.db.insert(schema.tradeTarget).values({ tradeId: saved.id, userId: 'currency-test',
+    await state.db!.insert(schema.tradeTarget).values({ tradeId: saved.id, userId: 'currency-test',
       sortOrder: 0, price: 687.15, sharePct: 100 })
     const result = await activateTrade(saved.id, { score: null, tags: [], note: 'Afraid but following plan' }, { createPlanAlerts: false })
     expect(result.revengeWarning).toBe(true)
@@ -163,10 +163,10 @@ describe('isolated PostgreSQL currency integration', () => {
     expect((await getTrade(saved.id)).ruleViolations).toBe('[]')
     await updateTradePlan(saved.id, { stopLoss: 770 }, false, { assessment: 'violation', reason: 'User confirms risk widening against plan' })
     expect((await getTrade(saved.id)).ruleViolations).toBe('["stop_moved"]')
-    const events = await state.db.select().from(schema.tradeEvent).where(eq(schema.tradeEvent.tradeId, saved.id)).orderBy(schema.tradeEvent.id)
-    expect(JSON.parse(events[0].payload).planningSnapshot.stopLoss).toBe(769)
-    expect(JSON.parse(events[0].payload).planningSnapshot.targets).toEqual([{ price: 687.15, sharePct: 100, note: null }])
-    expect(events.filter((e: any) => e.type === 'stop_verschoben').map((e: any) => JSON.parse(e.payload).violation)).toEqual([false, null, true])
+    const events = await state.db!.select().from(schema.tradeEvent).where(eq(schema.tradeEvent.tradeId, saved.id)).orderBy(schema.tradeEvent.id)
+    expect(JSON.parse(events[0].payload!).planningSnapshot.stopLoss).toBe(769)
+    expect(JSON.parse(events[0].payload!).planningSnapshot.targets).toEqual([{ price: 687.15, sharePct: 100, note: null }])
+    expect(events.filter(e => e.type === 'stop_verschoben').map(e => JSON.parse(e.payload!).violation)).toEqual([false, null, true])
   })
   it('declares account currencies through the API without changing an existing declaration', async () => {
     const call = (id: number, currency: string) => declareCurrency(new NextRequest('http://localhost/api/assistant/v1/portfolios/' + id, {
@@ -175,13 +175,13 @@ describe('isolated PostgreSQL currency integration', () => {
     expect((await call(demo, 'USD')).status).toBe(200)
     expect((await call(demo, 'EUR')).status).toBe(422)
     expect((await call(foreign, 'USD')).status).toBe(404)
-    const [p] = await state.db.select().from(schema.portfolio).where(eq(schema.portfolio.id, demo))
+    const [p] = await state.db!.select().from(schema.portfolio).where(eq(schema.portfolio.id, demo))
     expect(p.currency).toBe('USD')
-    const [old] = await state.db.select().from(schema.trade).where(eq(schema.trade.id, original))
+    const [old] = await state.db!.select().from(schema.trade).where(eq(schema.trade.id, original))
     expect(old.accountCurrency).toBeNull()
   })
   it('keeps mixed-currency scope selectable without summing its capital', async () => {
-    const [extra] = await state.db.insert(schema.portfolio).values({ userId: 'currency-test', name: 'Second real', kind: 'echtgeld', currency: 'USD', startCapital: 1234 }).returning()
+    const [extra] = await state.db!.insert(schema.portfolio).values({ userId: 'currency-test', name: 'Second real', kind: 'echtgeld', currency: 'USD', startCapital: 1234 }).returning()
     await schreibeScope('currency-test', { type: 'alleEchtgeld' })
     const context = await loadScopeContext('currency-test')
     expect(context.moneyAvailable).toBe(false)
@@ -210,7 +210,7 @@ describe('isolated PostgreSQL currency integration', () => {
     expect((await POST(request({ ...body(), portfolioId: foreign }, '10000000-0000-4000-8000-000000000002'))).status).toBe(422)
     expect((await POST(request({ ...body(), quoteCurrency: 'EUR' }, '10000000-0000-4000-8000-000000000003'))).status).toBe(422)
     const readOnly = `sat_${'b'.repeat(43)}`
-    await state.db.insert(schema.assistantApiToken).values({ userId: 'currency-test', name: 'Read only', tokenHash: hashToken(readOnly), scopes: ['trades:read'] })
+    await state.db!.insert(schema.assistantApiToken).values({ userId: 'currency-test', name: 'Read only', tokenHash: hashToken(readOnly), scopes: ['trades:read'] })
     expect((await POST(request(body(), '10000000-0000-4000-8000-000000000004', readOnly))).status).toBe(403)
   })
   it('freezes FX snapshots across depot rate edits and repeated currency assignment', async () => {
@@ -221,7 +221,7 @@ describe('isolated PostgreSQL currency integration', () => {
     const t = await response.json()
     expect(t.positionSize).toBe(10)
     await assignPortfolioCurrency(real, 'EUR')
-    expect((await state.db.select().from(schema.portfolio).where(eq(schema.portfolio.id, real)))[0].fxRates).toBe('{"USD":0.9}')
+    expect((await state.db!.select().from(schema.portfolio).where(eq(schema.portfolio.id, real)))[0].fxRates).toBe('{"USD":0.9}')
     await updatePortfolioFxRates(real, { USD: 0.8 }, new Date().toISOString())
     expect((await getTrade(t.id)).quoteToAccountRate).toBe(0.9)
     await expect(moveTrade(t.id, demo)).rejects.toThrow('verschiedenen Depotwährungen')
@@ -310,7 +310,7 @@ describe('permanent automatic trade analysis through real database and published
     after=await research();expect(after.tradeSummary.total).toBe(before.tradeSummary.total+1);
     expect(after.tradeResearchCoverage.notes.included).toContainEqual({id:saved.id,value:'Confirmed corrected note'});
     expect(after.tradeSummary.currentCRV.ids).toContain(saved.id);
-    expect(after.tradeCoverage.every((r:any)=>r.id!==-1)).toBe(true);
+    expect(after.tradeCoverage.every((r:{id:number})=>r.id!==-1)).toBe(true);
     expect(revalidatePath).toHaveBeenCalledWith('/analysis');
   });
 });

@@ -17,10 +17,10 @@ const icons=[
 function icon(i){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'}
 const themes={mint:['Türkis','#36ffe5'],blue:['Eisblau','#65cdff'],purple:['Violett','#bd98ff']}
 function pref(key,value){try{if(value===undefined)return localStorage.getItem('desk.'+key);localStorage.setItem('desk.'+key,value)}catch{}}
-let theme=Object.hasOwn(themes,pref('theme'))?pref('theme'):'mint',account='all',frame,index=-1,version=0
+let theme=Object.hasOwn(themes,pref('theme'))?pref('theme'):'mint',frame,index=-1
 const narrow=matchMedia('(max-width:1050px)'),panel=$('#panel'),content=$('#content')
 const session={pause:{},journal:[],trades:null}
-const closed=()=>document.body.classList.contains('closed')
+const isSidebarClosed=()=>document.body.classList.contains('closed')
 function side(hide){
  document.body.classList.toggle('closed',hide)
  $('#rail').inert=hide
@@ -31,11 +31,8 @@ function side(hide){
 function updateSide(){side(narrow.matches||pref('closed')==='true')}
 narrow.onchange=updateSide
 ;['toggle','search','depot','settings','profile'].forEach((id,k)=>$('#'+id).insertAdjacentHTML('afterbegin',icon(8+k)))
-$('#toggle').onclick=()=>{side(!closed());if(!narrow.matches)pref('closed',closed())}
+$('#toggle').onclick=()=>{side(!isSidebarClosed());if(!narrow.matches)pref('closed',isSidebarClosed())}
 window.activePage=()=>frame?.contentWindow
-function setDepot(value){
- account=value;$('#depot').innerHTML=icon(10)+(value==='all'?'Alle Depots':value)
-}
 function nav(){
  $('#links').innerHTML=names.map((n,k)=>([1,3,6].includes(k)?'<hr>':'')+'<button data-index="'+k+'" '+(index===k?'class="current" aria-current="page"':'')+'>'+icon(k)+n+'</button>'+(!index&&!k?'<button class="sub" data-anchor="activity">Aktivität</button><button class="sub" data-anchor="banner">Monatsrückblick</button>':'')).join('')
 }
@@ -55,13 +52,13 @@ $('#settings').onclick=()=>{
  })
 }
 function applyTheme(){document.documentElement.style.setProperty('--a',themes[theme][1]);frame?.contentWindow?.deskTheme?.(theme)}
-const moods=['Ruhig','Zuversichtlich','Unruhig','Erschöpft','Nachdenklich','Zufrieden','Unsicher','Andere'],topics=['Konzentration','Geduld','Erwartungen','Pausen','Selbstvertrauen','Routinen','Andere'],months='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
+const moods=['Ruhig','Zuversichtlich','Unruhig','Erschöpft','Nachdenklich','Zufrieden','Unsicher','Andere'],topics=['Konzentration','Geduld','Erwartungen','Pausen','Selbstvertrauen','Routinen','Andere'];
 const examples=[],lessons=['Wenn ich mir Zeit nehme, kann ich meine Gedanken besser sortieren.','Ich darf meine Meinung ändern, wenn ich etwas dazulerne.','Nach einem Spaziergang sehe ich klarer, was mich beschäftigt.','Es hilft mir, aufzuschreiben, was ich noch nicht weiß.','Ich muss nicht auf jede Frage sofort eine Antwort haben.','Ein ruhiger Anfang macht für mich einen Unterschied.'];
 [5,7,4,9,6,8,5,9,12,8,10,7].forEach((n,m)=>{for(let i=0;i<n;i++){let k=examples.length;examples.unshift({month:m,feeling:moods[[0,1,2,0,3,1,0,2,0,1][(k*7)%10]],theme:topics[[0,1,2,3,1,2,0,1,0,0][(k*3)%10]],lesson:i===0?lessons[m%6]:'',type:['Erkenntnis','Grundüberzeugung','Wichtiger Gedanke'][m%3]})}});
 
 window.journalSamples=examples
 window.sessionData=session
-window.closedSide=()=>closed()||narrow.matches
+window.closedSide=()=>isSidebarClosed()||narrow.matches
 window.activeTheme=()=>theme
 index=5
 nav()
@@ -85,12 +82,18 @@ $('#search').onclick=()=>{
 window.addEventListener('beforeunload',event=>{
  if(frame?.contentWindow?.deskDirty?.()){event.preventDefault();event.returnValue=true}
 })
-async function load(){
+async function loadJournal(){
  try{
-  const result=await fetch('/journal/personal',{cache:'no-store'})
+  const result=await fetch('/journal/personal',{cache:'no-store',signal:AbortSignal.timeout(12000)})
   if(!result.ok)throw Error()
-  session.journal=await result.json()
- }catch{window.loadFailed=true}
+  const entries=await result.json()
+  if(!Array.isArray(entries))throw Error()
+  session.journal=entries
+  return true
+ }catch{return false}
+}
+window.journalReady=loadJournal()
+function load(){
  frame=document.createElement('iframe')
  frame.title='Journal'
  frame.src='view.html'

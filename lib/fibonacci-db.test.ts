@@ -18,7 +18,7 @@ vi.mock('@/lib/market-data/cached', () => ({ getCachedCandles: marketCalls.candl
 vi.mock('@/lib/market-data/sync', () => ({ refreshQuotesIfStale: marketCalls.quotes, runSymbolSync: marketCalls.quotes }));
 import {saveFibonacci} from "@/app/actions/fibonacci";
 import {collectionPage,collectionDetail,collectionChoices} from "@/app/actions/collection";
-const state = vi.hoisted(() => ({ database: null as any }));
+const state = vi.hoisted(() => ({ database: null as import('drizzle-orm/pglite').PgliteDatabase<typeof schema> | null }));
 vi.mock("@/lib/db", () => ({
   get db() {
     return state.database;
@@ -81,7 +81,7 @@ it('persists independent subdivision with retry, filters, full-population metric
   const detail=await (await detailGET(request('/'+id),ctx)).json();
   expect(detail.evidence.subdivision).toBe('five_part');
   const revisions=await (await revisionGET(request('/'+id+'/revisions'),ctx)).json();
-  expect(revisions.items.some((r:any)=>r.snapshot.evidence.subdivision==='three_part')).toBe(true);
+  expect(revisions.items.some((r:{snapshot:{evidence:{subdivision:unknown}}})=>r.snapshot.evidence.subdivision==='three_part')).toBe(true);
   expect((await (await GET(request('?format=csv&subdivision=five_part'))).text())).toContain('five_part');
   expect((await detailGET(request('/'+id,tokens.other),ctx)).status).toBe(404);
   expect((await GET(request('?subdivision=invalid'))).status).toBe(400);
@@ -109,7 +109,7 @@ it('persists wave variants, filters and exports them, preserves old-client edits
   expect((await PATCH(request('/'+id,tokens.owner,'PATCH',corrected,{'X-Expected-Version':'2'}),ctx)).status).toBe(200);
   expect((await getFib('owner',id)).evidence?.waveVariant).toBe('c_truncated');
   const revisions=await (await revisionGET(request('/'+id+'/revisions'),ctx)).json();
-  expect(revisions.items.some((r:any)=>r.snapshot.evidence.waveVariant==='b_overshooting')).toBe(true);
+  expect(revisions.items.some((r:{snapshot:{evidence:{waveVariant:unknown}}})=>r.snapshot.evidence.waveVariant==='b_overshooting')).toBe(true);
   expect((await PATCH(request('/'+id,tokens.owner,'PATCH',{...corrected,evidence:{...input.evidence,waveVariant:null}},{'X-Expected-Version':'3'}),ctx)).status).toBe(200);
   expect((await getFib('owner',id)).evidence?.waveVariant).toBeNull();
 });
@@ -139,7 +139,7 @@ it('separately persists defined pivot and residence duration with retry, correct
   expect((await PATCH(request('/'+id,tokens.owner,'PATCH',{...patch,evidence:null},{'X-Expected-Version':'3'}),ctx)).status).toBe(422);
   expect((await detailGET(request('/'+id,tokens.other),ctx)).status).toBe(404);
   const revisions=await (await revisionGET(request('/'+id+'/revisions'),ctx)).json();
-  expect(revisions.items.map((r:any)=>r.snapshot.evidence.targetZoneReversal.value)).toEqual(expect.arrayContaining([6,8]));
+  expect(revisions.items.map((r:{snapshot:{evidence:{targetZoneReversal:{value:unknown}}}})=>r.snapshot.evidence.targetZoneReversal.value)).toEqual(expect.arrayContaining([6,8]));
   const csv=await (await GET(request('?format=csv'))).text();expect(csv).toContain('""targetZoneReversal""');expect(csv).toContain('""targetZoneResidence""');
   const cleared={...patch,evidence:{...patch.evidence,targetZoneReversal:null,durations:{reversal:null}}};
   expect((await PATCH(request('/'+id,tokens.owner,'PATCH',cleared,{'X-Expected-Version':'3'}),ctx)).status).toBe(200);
@@ -191,7 +191,7 @@ it('T7 protects both duration representations through retry, correction, legacy 
   expect((await PATCH(request('/'+id,tokens.owner,'PATCH',corrected,{'X-Expected-Version':'2'}),ctx)).status).toBe(200);
   expect((await (await detailGET(request('/'+id),ctx)).json()).evidence.targetZoneResidence.value).toBe(9);
   const revisions=await (await revisionGET(request('/'+id+'/revisions'),ctx)).json();
-  expect(revisions.items.map((r:any)=>r.snapshot.evidence.targetZoneResidence.value)).toEqual(expect.arrayContaining([8,9]));
+  expect(revisions.items.map((r:{snapshot:{evidence:{targetZoneResidence:{value:unknown}}}})=>r.snapshot.evidence.targetZoneResidence.value)).toEqual(expect.arrayContaining([8,9]));
   expect((await detailGET(request('/'+id,tokens.other),ctx)).status).toBe(404);
 });
 
@@ -251,7 +251,7 @@ it("roundtrips a categorical C target miss without note or expansion basis and p
   expect(first).toMatchObject({version:1,percent:null,note:"",measurementBasis:null,evidence:body.evidence});
   const list=await (await GET(request("?measurementKind=expansion&wave=C&timeframe=1d&degree=Minor"))).json();
   expect(list.stats.categorical.targets[0]).toMatchObject({n:1,miss:[id],hit:[]});
-  expect(list.stats.categorical.levels.find((v:any)=>v.level===100).reached).toEqual([id]);
+  expect(list.stats.categorical.levels.find((v:{level:number})=>v.level===100).reached).toEqual([id]);
   const oldClient={...body,evidence:{provenance:"Synthetic old-client edit",waveDirection:"short"}};
   expect((await PATCH(request("/"+id,tokens.owner,"PATCH",oldClient,{"X-Expected-Version":"1"}),ctx)).status).toBe(200);
   const reread=await getFib("owner",id);
@@ -268,7 +268,7 @@ it("requires direction and timeframe for new API observations and permits incomp
   const id=crypto.randomUUID();
   await pg.query('INSERT INTO fibonacci_observation(id,"contextId","userId","stockId",wave,degree,timeframe,"observedOn",status,note,evidence) VALUES ($1,$1,\'owner\',1,\'B\',\'unbekannt\',\'unbekannt\',\'2026-01-01\',\'abgeschlossen\',\'\',\'{}\')',[id]);
   const old=await getFib("owner",id);
-  const {userId:_,createdAt:__,updatedAt:___,version:____,id:_____,...body}=old as any;
+  const {createdAt:__,updatedAt:___,version:____,id:_____,...body}=old!;
   const corrected=await saveFib("owner",id,{...body,note:"Synthetic legacy correction"},1);
   expect(corrected).toMatchObject({timeframe:"unbekannt",version:2});
 });
@@ -282,7 +282,7 @@ it("preserves independent duration classes and historical zone snapshots through
   await saveFib("owner",id,older,1);
   const saved=await getFib("owner",id);expect(saved.evidence.durations?.residence).toEqual(residence);
   const stats=(await (await GET(request("?measurementKind=retracement"))).json()).stats;
-  expect(stats.categorical.durations.groups.find((g:any)=>g.type==="residence").zone).toEqual([100,138.2]);
+  expect(stats.categorical.durations.groups.find((g:{type:string})=>g.type==="residence").zone).toEqual([100,138.2]);
 });
 
 it("applies the optional-note migration twice without changing any observation or revision",async()=>{
@@ -392,7 +392,7 @@ it("roundtrips residence through HTTP, retry, revision and an older nested evide
  expect((await PATCH(request("/"+id,tokens.owner,"PATCH",body,{"X-Expected-Version":"1"}),ctx)).status).toBe(409);
  const revisions=await (await revisionGET(request("/"+id+"/revisions"),ctx)).json();
  expect(revisions.items).toHaveLength(2);
- expect(revisions.items.every((r:any)=>r.snapshot.evidence.targetZoneResidence.upperInclusive === false)).toBe(true);
+ expect(revisions.items.every((r:{snapshot:{evidence:{targetZoneResidence:{upperInclusive:unknown}}}})=>r.snapshot.evidence.targetZoneResidence.upperInclusive === false)).toBe(true);
  const listed=await (await GET(request("?stockId=1&measurementKind=retracement"))).json();
  expect(listed.stats.coverage.targetZoneResidence.included[0].id).toBe(id);
  expect(listed.stats.coverage.residenceComparisons.groups).toEqual([]);
@@ -836,7 +836,7 @@ it("T3 roundtrips historical precision, parents, revisions, pagination and time 
  const url="?from=2000&to=2010&observationId="+root+"&waveScope=descendants&limit=1";
  const data=await (await GET(request(url))).json();
  expect(data.total).toBe(3);expect(data.items).toHaveLength(1);expect(data.timeSelection.groups.certain).toHaveLength(3);
- expect(data.hierarchyGroups.map((g:any)=>g.n)).toEqual([1,2]);
+ expect(data.hierarchyGroups.map((g:{n:number})=>g.n)).toEqual([1,2]);
  expect(data.stats.n).toBe(3);
  const second=await (await GET(request(url+"&offset=1"))).json();
  expect(second.stats).toEqual(data.stats);expect(second.items[0].id).not.toBe(data.items[0].id);
@@ -845,7 +845,7 @@ it("T3 roundtrips historical precision, parents, revisions, pagination and time 
  await saveFib("owner",child1,oldClient,1);
  expect((await getFib("owner",child1)).evidence).toMatchObject({historicalTime,parentId:root});
  const revisions=await (await revisionGET(request("/"+child1+"/revisions"),{params:Promise.resolve({id:child1})})).json();
- expect(revisions.items).toHaveLength(2);expect(revisions.items.every((r:any)=>r.snapshot.evidence.parentId===root)).toBe(true);
+ expect(revisions.items).toHaveLength(2);expect(revisions.items.every((r:{snapshot:{evidence:{parentId:unknown}}})=>r.snapshot.evidence.parentId===root)).toBe(true);
  expect((await (await GET(request("?from=2020&to=2025"))).json()).total).toBe(0);
  expect((await (await GET(request("?from=2026&timeBasis=recorded"))).json()).total).toBe(3);
  expect((await (await GET(request("?from=2008-03&to=2008-04&timeMatch=possible"))).json()).total).toBe(3);
@@ -956,7 +956,7 @@ it('Phase3 compact API uses bounded projected SQL and a full count; stable pages
  expect(response.status).toBe(200);expect(response.headers.get('cache-control')).toContain('no-store');
  const first=await response.json();
  expect(first).toMatchObject({view:'compact',total:7,nextOffset:2});expect(first.items).toHaveLength(2);
- expect(first.items.every((r:any)=>!('note' in r)&&!('evidence' in r)&&!('userId' in r))).toBe(true);
+ expect(first.items.every((r:object)=>!('note' in r)&&!('evidence' in r)&&!('userId' in r))).toBe(true);
  expect(first).not.toHaveProperty('stats');expect(first).not.toHaveProperty('tradeCoverage');
  const reads=egressQueries.filter(q=>q.sql.includes('from "fibonacci_observation"'));
  expect(reads).toHaveLength(2);
@@ -965,11 +965,11 @@ it('Phase3 compact API uses bounded projected SQL and a full count; stable pages
  expect(reads[1].sql).not.toContain('"note"');expect(reads[1].sql).not.toContain('"evidence"');
  expect(reads.every(q=>q.params.filter(v=>v==='owner').length===2)).toBe(true);
  expect(metricsCalls.samples).not.toHaveBeenCalled();expect(metricsCalls.coverage).not.toHaveBeenCalled();
- const pages=[] as any[];
+ const pages:{id:string}[]=[];
  for(let offset=0;offset<8;offset+=2){const page=await (await GET(request('?view=compact&limit=2&offset='+offset))).json();expect(page.total).toBe(7);pages.push(...page.items);}
  expect(pages.map(r=>r.id)).toEqual([...ids].sort().reverse());
  expect((await (await GET(request('?view=compact&limit=2&offset=8'))).json()).nextOffset).toBeNull();
- const oldest=await (await GET(request('?view=compact&order=oldest&limit=2'))).json();expect(oldest.items.map((r:any)=>r.id)).toEqual([...ids].sort().slice(0,2));
+ const oldest=await (await GET(request('?view=compact&order=oldest&limit=2'))).json();expect(oldest.items.map((r:{id:string})=>r.id)).toEqual([...ids].sort().slice(0,2));
  const full=await (await GET(request('?limit=1'))).json();const full2=await (await GET(request('?limit=1&offset=1'))).json();
  expect(full.total).toBe(7);expect(full.stats.n).toBe(7);expect(full2.stats).toEqual(full.stats);
  expect(metricsCalls.samples).toHaveBeenCalledTimes(2);expect(metricsCalls.coverage).toHaveBeenCalledTimes(2);
@@ -983,7 +983,7 @@ it('Phase3 compact filters, targeted details and negative authorization cases',a
  await saveFib('owner',crypto.randomUUID(),{...input,wave:'A',status:'laufend'});
  await saveFib('other',foreign,{...input,stockId:2});
  const filter='&stockId=1&market=aktien&wave=%20b%20&degree=Minor&timeframe=1d&measurementKind=retracement&status=abgeschlossen&contextId='+id+'&sourceKey=exact-source&observationId='+id;
- expect((await (await GET(request('?view=compact'+filter))).json()).items.map((r:any)=>r.id)).toEqual([id]);
+ expect((await (await GET(request('?view=compact'+filter))).json()).items.map((r:{id:string})=>r.id)).toEqual([id]);
  for(const suffix of ['&stockId=2','&observationId='+foreign,'&sourceKey=absent','&market=krypto','&wave=C','&timeframe=1h','&degree=Minute','&status=ungueltig','&measurementKind=expansion','&contextId='+foreign]){
   const result=await (await GET(request('?view=compact'+suffix))).json();expect(result.total).toBe(0);expect(result.items).toEqual([]);
  }

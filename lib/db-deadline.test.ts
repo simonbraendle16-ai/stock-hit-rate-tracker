@@ -1,8 +1,9 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest'
-const state=vi.hoisted(()=>({onConnect:null as any,query:vi.fn()}))
+type Connected = (client:{query: ReturnType<typeof vi.fn>}) => void
+const state=vi.hoisted(()=>({onConnect: (()=>{throw Error('Missing connect handler')}) as Connected,query:vi.fn()}))
 vi.mock('pg',async original=>({...await original<typeof import('pg')>(),Pool:class{
   options={max:10}
-  on(event:string,fn:unknown){if(event==='connect')state.onConnect=fn}
+  on(event:string,fn:Connected){if(event==='connect')state.onConnect=fn}
 }}))
 import {withDatabaseDeadline} from './db'
 

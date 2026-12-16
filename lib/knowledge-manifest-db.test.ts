@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import * as schema from './db/schema'
 import { fingerprint } from './knowledge-content.mjs'
 
-const state = vi.hoisted(() => ({ db: null as any }))
+const state = vi.hoisted(() => ({ db: null as import('drizzle-orm/pglite').PgliteDatabase | null }))
 vi.mock('@/lib/db', () => ({ get db() { return state.db } }))
 import { knowledgeManifest } from './knowledge-manifest'
 
@@ -18,7 +18,7 @@ let pg: PGlite
 
 // Populate every real column, including fields not used by the fingerprint.
 // Adding a payload field without updating the SQL projection must fail this test.
-function row(table: typeof tables[number], id: number, owner = 'owner'): any {
+function row<T extends typeof tables[number]>(table: T, id: number, owner = 'owner'): T['$inferInsert'] {
   return Object.fromEntries(Object.entries(getTableColumns(table)).map(([key, column]) => [key,
     key === 'userId' ? owner : key === 'tradeId' || key === 'eventId' ? 1 :
       column.columnType === 'PgUUID' ? `00000000-0000-4000-8000-${String(id).padStart(12, '0')}` :
@@ -26,7 +26,7 @@ function row(table: typeof tables[number], id: number, owner = 'owner'): any {
       column.dataType === 'number' ? id : column.dataType === 'boolean' ? false :
       column.dataType === 'json' ? { synthetic: key } :
       key === 'demoIssue' ? 'x'.repeat(65536) : `synthetic-${key}-${id}`,
-  ]))
+  ])) as T['$inferInsert']
 }
 
 beforeAll(async () => {
@@ -36,27 +36,27 @@ beforeAll(async () => {
     await pg.exec(`CREATE TABLE "${config.name}" (${config.columns.map(c => `"${c.name}" ${c.getSQLType()}`).join(',')})`)
   }
   state.db = drizzle(pg, { logger: { logQuery(sql, params) { queries.push({ sql, params }) } } })
-  await state.db.insert(schema.trade).values([...Array.from({ length: 120 }, (_, i) => row(schema.trade, i + 1)), row(schema.trade, 999, 'foreign')])
-  for (const table of tables.slice(1)) await state.db.insert(table).values([row(table, 1), row(table, 999, 'foreign')])
+  await state.db!.insert(schema.trade).values([...Array.from({ length: 120 }, (_, i) => row(schema.trade, i + 1)), row(schema.trade, 999, 'foreign')])
+  for (const table of tables.slice(1)) await state.db!.insert(table).values([row(table, 1), row(table, 999, 'foreign')])
 }, 30000)
 afterAll(async () => { await pg?.close() })
 
 // Independent legacy full-row path: this is the previous public hash contract.
 async function baseline(owner = 'owner') {
-  const db = state.db
+  const db = state.db!
   const trades = await db.select().from(schema.trade).where(eq(schema.trade.userId, owner))
   const journals = await db.select().from(schema.journalEntry).where(eq(schema.journalEntry.userId, owner))
   const insights = await db.select().from(schema.insight).where(eq(schema.insight.userId, owner))
-  const ids = trades.map((r: any) => r.id)
-  const children: any[][] = []
+  const ids = trades.map(r => r.id)
+  const children: {tradeId:number}[][] = []
   for (const table of [schema.tradeEvent, schema.tradeTarget, schema.tradeEventRevision]) {
     children.push(ids.length ? await db.select().from(table).where(and(eq(table.userId, owner), inArray(table.tradeId, ids))) : [])
   }
   const items = [
-    ...trades.map((r: any) => ({ type: 'trade', id: String(r.id), version: r.version, fingerprint: fingerprint('trade', { ...r,
-      events: children[0].filter((c: any) => c.tradeId === r.id), targets: children[1].filter((c: any) => c.tradeId === r.id), eventRevisions: children[2].filter((c: any) => c.tradeId === r.id) }) })),
-    ...journals.map((r: any) => ({ type: 'journal', id: r.id, version: r.version, fingerprint: fingerprint('journal', r) })),
-    ...insights.map((r: any) => ({ type: 'insight', id: r.id, version: r.version, fingerprint: fingerprint('insight', r) })),
+    ...trades.map(r => ({ type: 'trade', id: String(r.id), version: r.version, fingerprint: fingerprint('trade', { ...r,
+      events: children[0].filter(c => c.tradeId === r.id), targets: children[1].filter(c => c.tradeId === r.id), eventRevisions: children[2].filter(c => c.tradeId === r.id) }) })),
+    ...journals.map(r => ({ type: 'journal', id: r.id, version: r.version, fingerprint: fingerprint('journal', r) })),
+    ...insights.map(r => ({ type: 'insight', id: r.id, version: r.version, fingerprint: fingerprint('insight', r) })),
   ].sort((a, b) => `${a.type}:${a.id}`.localeCompare(`${b.type}:${b.id}`))
   return { items, etag: `"${createHash('sha256').update(JSON.stringify(items)).digest('hex')}"`, complete: true, schemaVersion: 1 }
 }
@@ -84,16 +84,16 @@ describe('knowledge manifest SQL projection', () => {
   })
 
   it('detects old edits and every child correction without advancing the parent version', async () => {
-    for (const [table, patch] of [
-      [schema.trade, { notes: 'corrected old note' }],
-      [schema.journalEntry, { reflection: 'corrected reflection' }],
-      [schema.insight, { counterEvidenceRefs: [{ kind: 'trade', id: '1' }] }],
-      [schema.tradeEvent, { payload: 'corrected payload' }],
-      [schema.tradeTarget, { executedQty: 10 }],
-      [schema.tradeEventRevision, { after: { corrected: true } }],
+    for (const [, patch] of [
+      [schema.trade, () => state.db!.update(schema.trade).set({ notes: 'corrected old note' }).where(eq(schema.trade.userId, 'owner'))],
+      [schema.journalEntry, () => state.db!.update(schema.journalEntry).set({ reflection: 'corrected reflection' }).where(eq(schema.journalEntry.userId, 'owner'))],
+      [schema.insight, () => state.db!.update(schema.insight).set({ counterEvidenceRefs: [{ kind: 'trade', id: '1' }] }).where(eq(schema.insight.userId, 'owner'))],
+      [schema.tradeEvent, () => state.db!.update(schema.tradeEvent).set({ payload: 'corrected payload' }).where(eq(schema.tradeEvent.userId, 'owner'))],
+      [schema.tradeTarget, () => state.db!.update(schema.tradeTarget).set({ executedQty: 10 }).where(eq(schema.tradeTarget.userId, 'owner'))],
+      [schema.tradeEventRevision, () => state.db!.update(schema.tradeEventRevision).set({ after: { corrected: true } }).where(eq(schema.tradeEventRevision.userId, 'owner'))],
     ] as const) {
       const before = await knowledgeManifest('owner')
-      await state.db.update(table).set(patch).where(eq(table.userId, 'owner'))
+      await patch()
       const after = await knowledgeManifest('owner')
       expect(after.etag).not.toBe(before.etag)
       expect(after).toEqual(await baseline())
@@ -101,16 +101,16 @@ describe('knowledge manifest SQL projection', () => {
   })
 
   it('preserves nulls, deletions, empty owners and reappearance without caching', async () => {
-    await state.db.update(schema.trade).set({ notes: null, planContext: null }).where(eq(schema.trade.id, 1))
+    await state.db!.update(schema.trade).set({ notes: null, planContext: null }).where(eq(schema.trade.id, 1))
     expect(await knowledgeManifest('owner')).toEqual(await baseline())
     const before = await knowledgeManifest('owner')
-    await state.db.delete(schema.tradeEventRevision).where(eq(schema.tradeEventRevision.userId, 'owner'))
+    await state.db!.delete(schema.tradeEventRevision).where(eq(schema.tradeEventRevision.userId, 'owner'))
     expect((await knowledgeManifest('owner')).etag).not.toBe(before.etag)
     expect(await knowledgeManifest('owner')).toEqual(await baseline())
-    await state.db.delete(schema.trade).where(eq(schema.trade.userId, 'owner'))
+    await state.db!.delete(schema.trade).where(eq(schema.trade.userId, 'owner'))
     expect(await knowledgeManifest('owner')).toEqual(await baseline())
     expect(await knowledgeManifest('empty')).toEqual(await baseline('empty'))
-    await state.db.insert(schema.trade).values(row(schema.trade, 1))
+    await state.db!.insert(schema.trade).values(row(schema.trade, 1))
     expect(await knowledgeManifest('owner')).toEqual(await baseline())
   })
 })
@@ -135,25 +135,25 @@ describe('transactional manifest revision', () => {
   })
   it('invalidates all six sources without parent-version changes, including owner reassignment', async () => {
     for (const [table, patch] of [
-      [schema.trade, { notes: 'revision note' }],
-      [schema.journalEntry, { reflection: 'revision reflection' }],
-      [schema.insight, { statement: 'revision statement' }],
-      [schema.tradeEvent, { payload: 'revision payload' }],
-      [schema.tradeTarget, { executedQty: 42 }],
-      [schema.tradeEventRevision, { after: { revision: true } }],
+      [schema.trade, () => state.db!.update(schema.trade).set({ notes: 'revision note' }).where(eq(schema.trade.userId, 'owner'))],
+      [schema.journalEntry, () => state.db!.update(schema.journalEntry).set({ reflection: 'revision reflection' }).where(eq(schema.journalEntry.userId, 'owner'))],
+      [schema.insight, () => state.db!.update(schema.insight).set({ statement: 'revision statement' }).where(eq(schema.insight.userId, 'owner'))],
+      [schema.tradeEvent, () => state.db!.update(schema.tradeEvent).set({ payload: 'revision payload' }).where(eq(schema.tradeEvent.userId, 'owner'))],
+      [schema.tradeTarget, () => state.db!.update(schema.tradeTarget).set({ executedQty: 42 }).where(eq(schema.tradeTarget.userId, 'owner'))],
+      [schema.tradeEventRevision, () => state.db!.update(schema.tradeEventRevision).set({ after: { revision: true } }).where(eq(schema.tradeEventRevision.userId, 'owner'))],
     ] as const) {
-      if (!(await state.db.select().from(table).where(eq(table.userId, 'owner'))).length)
-        await state.db.insert(table).values(row(table, 1))
+      if (!(await state.db!.select().from(table).where(eq(table.userId, 'owner'))).length)
+        await state.db!.insert(table).values(row(table, 1))
       const before = await knowledgeManifest('owner')
-      await state.db.update(table).set(patch).where(eq(table.userId, 'owner'))
+      await patch()
       expect((await knowledgeManifest('owner')).etag).not.toBe(before.etag)
       expect(await knowledgeManifest('owner')).toEqual(await baseline())
     }
-    await state.db.update(schema.journalEntry).set({ userId: 'foreign' }).where(eq(schema.journalEntry.userId, 'owner'))
+    await state.db!.update(schema.journalEntry).set({ userId: 'foreign' }).where(eq(schema.journalEntry.userId, 'owner'))
     for (const owner of ['owner', 'foreign']) expect(await knowledgeManifest(owner)).toEqual(await baseline(owner))
     const beforeForeign = await knowledgeManifest('foreign')
     queries.length = 0
-    await state.db.update(schema.trade).set({ notes: 'owner only' }).where(eq(schema.trade.userId, 'owner'))
+    await state.db!.update(schema.trade).set({ notes: 'owner only' }).where(eq(schema.trade.userId, 'owner'))
     queries.length = 0
     expect(await knowledgeManifest('foreign')).toEqual(beforeForeign)
     expect(queries.filter(q => /^\s*select /i.test(q.sql))).toHaveLength(1)
@@ -167,10 +167,10 @@ describe('transactional manifest revision', () => {
     expect(await token()).toBe(before)
     expect(await knowledgeManifest('owner')).toEqual(await baseline())
     for (const table of [schema.tradeEventRevision, schema.tradeTarget, schema.tradeEvent, schema.insight, schema.journalEntry, schema.trade]) {
-      await state.db.delete(table).where(eq(table.userId, 'owner'))
+      await state.db!.delete(table).where(eq(table.userId, 'owner'))
       expect(await knowledgeManifest('owner')).toEqual(await baseline())
     }
-    await state.db.insert(schema.trade).values(row(schema.trade, 1))
+    await state.db!.insert(schema.trade).values(row(schema.trade, 1))
     expect(await knowledgeManifest('owner')).toEqual(await baseline())
     await pg.exec('TRUNCATE trade')
     expect(await knowledgeManifest('owner')).toEqual(await baseline())

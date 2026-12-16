@@ -20,12 +20,13 @@ test('desk history includes linked records and inactive selections but excludes 
       CREATE TABLE portfolio(id int,"userId" text,name text,kind text);
       INSERT INTO portfolio VALUES (1,'a','Eins','demo'),(2,'a','Zwei','demo'),(3,'b','private','demo');
       CREATE TABLE trade(id int,"userId" text,"portfolioId" int,ticker text,notes text,strategy text,status text,"createdAt" timestamp);
-      INSERT INTO trade VALUES (1,'a',1,'X',NULL,NULL,'aktiv',now()),(2,'a',2,'Y',NULL,NULL,'abgeschlossen',now()),
+      INSERT INTO trade VALUES (1,'a',1,'X',NULL,NULL,'aktiv',now()),(2,'a',2,'X',NULL,NULL,'abgeschlossen',now()),
         (3,'b',3,'private',NULL,NULL,'aktiv',now()),(4,'b',1,'private',NULL,NULL,'aktiv',now());
       CREATE TABLE journal_entry("userId" text,"tradeId" int,"occurredAt" timestamp,kind text,situation text,
         intention text,action text,thoughts text,reflection text,"sourceRefs" jsonb);
       INSERT INTO journal_entry VALUES
         ('a',1,now(),'assistant_interpretation','Beleg',NULL,NULL,NULL,NULL,'[]'),
+        ('a',2,now(),'user_note','Zweiter Beleg',NULL,NULL,NULL,NULL,'[]'),
         ('a',NULL,now(),'user_note','Text',NULL,NULL,NULL,'Test','[]'),
         ('b',NULL,now(),'user_note','private',NULL,NULL,NULL,NULL,'[]');
     `)
@@ -34,7 +35,9 @@ test('desk history includes linked records and inactive selections but excludes 
     expect(result.accounts).toHaveLength(2)
     expect(result.rows).toHaveLength(2)
     const entries=await (await journal()).json()
-    expect(entries).toHaveLength(2)
+    expect(entries).toHaveLength(3)
+    expect(entries).toContainEqual(expect.objectContaining({tradeId:2,lesson:'Zweiter Beleg'}))
+    expect(entries).toContainEqual(expect.objectContaining({tradeId:null,lesson:'Text\n\nTest'}))
     expect(entries).toContainEqual(expect.objectContaining({tradeId:1,lesson:'Beleg'}))
     expect(JSON.stringify({entries,result})).not.toContain('private')
     user='empty'

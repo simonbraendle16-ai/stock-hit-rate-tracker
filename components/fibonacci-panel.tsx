@@ -42,12 +42,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldDescription,
-} from "@/components/ui/field";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectTrigger,
@@ -72,7 +67,7 @@ import {
   type FibObservation,
   type FibFilters,
 } from "@/lib/fibonacci";
-import { researchMetrics, type MetricSample } from "@/lib/research-metrics";
+import { type MetricSample } from "@/lib/research-metrics";
 import { ResearchMetricSummary } from "@/components/research-metric-summary";
 import {
   FibonacciHistoryPanel,

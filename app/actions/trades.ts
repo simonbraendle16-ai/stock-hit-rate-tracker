@@ -7,29 +7,23 @@ import { TradeInputError, tradeCreationFailure, type CreateTradeResult } from '@
 
 import { actualTime, withEventContext } from '@/lib/trade-history'
 
-import { requireFrozenFxRate, portfolioCurrency } from '@/lib/money-currency'
+import { portfolioCurrency } from '@/lib/money-currency'
 
-import { normalizePlanContext, planGaps, requireCompletePlan, planningSnapshot, type PlanContext } from '@/lib/plan-context'
+import { type PlanContext } from '@/lib/plan-context'
 import { createTradeForUser } from '@/lib/create-trade-service'
-import { hasRecentLoss, resolveManagementReview, type ManagementReview } from '@/lib/management-review'
+
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { activateTradeForUser, updateTradePlanForUser, closeTradeForUser, partialCloseForUser, addToPositionForUser, executeTargetForUser } from '@/lib/trade-position-service'
 import { withManualTrade } from '@/lib/manual-trade'
-import { priceAlert, trade, tradeEvent, tradeTarget, assessment, stock } from '@/lib/db/schema'
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { trade, tradeEvent, tradeTarget, assessment, stock } from '@/lib/db/schema'
+import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { type PreTradeAnswer } from '@/lib/pre-trade-questions'
-import {
-  normalizeMoodCheck,
-  serializeMoodTags,
-  parseMoodTags,
-  moodScoreLabel,
-  type MoodCheckInput,
-} from '@/lib/emotions'
-import type { Market } from '@/lib/market-data/types'
-import { computeRiskReward, computeShares } from '@/lib/trade-math'
+import { normalizeMoodCheck, parseMoodTags, moodScoreLabel, type MoodCheckInput } from '@/lib/emotions'
+
+import { computeRiskReward } from '@/lib/trade-math'
 import {
   contractTradeFelder,
   gebundeneMargin,
@@ -37,62 +31,20 @@ import {
   type ContractTradeFelder,
 } from '@/lib/contract-trade'
 import { berechneDeckung, maxKontrakte, parseFxRates, pruefeDeckung } from '@/lib/margin'
-import {
-  computeDisciplineStats,
-  computeEquityStats,
-  computeMoodStats,
-  computeSetupStats,
-  computeTimeStats,
-  medianRiskFraction,
-  netCashflow,
-  parseViolations,
-  ratedRMultiples,
-  tradeNetPnl,
-  type DisciplineStats,
-  type EquityPoint,
-  type EquityStats,
-  type MoodStats,
-  type RuleViolation,
-  type SetupStats,
-  type TimeStats,
-  type TradeRow,
-  type TradeEventsByTrade,
-  type CashflowRow,
-} from '@/lib/trade-stats'
+import { computeDisciplineStats, computeEquityStats, computeMoodStats, computeSetupStats, computeTimeStats, medianRiskFraction, netCashflow, parseViolations, ratedRMultiples, tradeNetPnl, type DisciplineStats, type EquityStats, type MoodStats, type SetupStats, type TimeStats, type TradeRow, type TradeEventsByTrade, type CashflowRow } from '@/lib/trade-stats'
 import { parseSetupTags, rankSetupTags, serializeSetupTags } from '@/lib/setups'
-import {
-  isQuickTrade,
-  normalizeTradeKind,
-  requiresMoodCheck,
-  requiresPreTradeGate,
-  type TradeKind,
-} from '@/lib/trade-kind'
+import { requiresMoodCheck, type TradeKind } from '@/lib/trade-kind'
 import { simulateFuture, type MonteCarloStats } from '@/lib/monte-carlo'
 import {
   settlePosition,
   type TradeEventRow,
 } from '@/lib/trade-events'
-import {
-  blendedRiskReward,
-  effectiveTargets,
-  buildTargetPlan,
-  normalizeTargets,
-  plannedQty,
-  type TargetPlanInput,
-  type TradeTargetRow,
-} from '@/lib/trade-targets'
+import { blendedRiskReward, buildTargetPlan, type TargetPlanInput, type TradeTargetRow } from '@/lib/trade-targets'
 import { getSettings } from '@/app/actions/settings'
 import { createPlanAlerts } from '@/app/actions/alerts'
-import type { AlertKind } from '@/lib/alerts'
-import {
-  ensurePortfolios,
-  kindOf,
-  loadOwnedPortfolio,
-  loadScopeContext,
-  loadScopedCashflows,
-  tradeScopeWhere,
-} from '@/lib/portfolio-context'
-import { scopePortfolioIds, type PortfolioRow } from '@/lib/portfolio-scope'
+
+import { ensurePortfolios, loadOwnedPortfolio, loadScopeContext, loadScopedCashflows, tradeScopeWhere } from '@/lib/portfolio-context'
+import { type PortfolioRow } from '@/lib/portfolio-scope'
 
 async function getUserId() {
   const session = await auth.api.getSession({ headers: await headers() })

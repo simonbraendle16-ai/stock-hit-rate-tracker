@@ -28,6 +28,13 @@ test('explicit selection shares one daily revision across personal views',async(
   try {
     for(const name of ['0003_daily_sheet','0004_reflection'])
       await db.exec(readFileSync('drizzle-market/'+name+'.sql','utf8'))
+    // Compare the SQL day boundary with the UI across both Berlin clock changes.
+    for(const utc of ['2026-03-29T00:59:59Z','2026-03-29T01:00:00Z','2026-03-29T21:59:59Z','2026-03-29T22:00:00Z',
+      '2026-10-25T00:59:59Z','2026-10-25T01:00:00Z','2026-10-25T22:59:59Z','2026-10-25T23:00:00Z']){
+      const sqlDay=await db.query<{local_day:string}>(
+        "SELECT to_char($1::timestamptz AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD') AS local_day",[utc])
+      expect(sqlDay.rows[0].local_day).toBe(day(new Date(utc)))
+    }
     await db.exec(`CREATE TABLE journal_entry(id int,"userId" text,"tradeId" int,kind text,
       "occurredAt" timestamp,situation text,thoughts text,intention text,action text,reflection text);
       INSERT INTO journal_entry SELECT i,'one',null,'user_note','2025-03-01 12:00'::timestamp+i*interval '1 minute',
@@ -40,7 +47,19 @@ test('explicit selection shares one daily revision across personal views',async(
     expect(view.props.topics).toEqual([{label:'zeit',count:125}])
     expect((await patch({answers:[1,2,3]})).status).toBe(200)
     expect((await read()).revision).toBe(0)
-    expect((await patch({states:[6,0],revision:0})).status).toBe(200)
+    // Answers alone must not create a personal history entry.
+    expect((await db.query('SELECT * FROM journal_mood_day')).rows).toEqual([])
+    const selection = {states:[6,0],revision:0}
+    expect((await patch(selection)).status).toBe(200)
+    const snapshot = await read()
+    expect(snapshot.revision).toBe(1)
+    expect([...snapshot.states].sort()).toEqual([0,6])
+    expect((await patch(selection)).status).toBe(409)
+    expect(await read()).toEqual(snapshot)
+    const history=await db.query<{states:string[]}>('SELECT * FROM journal_mood_day')
+    expect(history.rows).toHaveLength(1)
+    expect(history.rows[0].states).toHaveLength(2)
+    expect(history.rows[0]).not.toHaveProperty('answers')
     expect(await saveMood(day(),0,['low'])).toBe('conflict')
     expect(await saveMood(day(),1,['hesitant'])).toBe('ok')
     expect(await read()).toEqual({date:day(),answers:[1,2,3],states:[5],revision:2})
@@ -48,6 +67,12 @@ test('explicit selection shares one daily revision across personal views',async(
     user='two'
     expect(await read()).toEqual({date:day(),answers:[],states:[],revision:0})
     expect(await saveMood(day(),0,['focused'])).toBe('ok')
+    // Simulate the following Berlin calendar day for a user with an active selection.
+    await db.exec(`UPDATE journal_mood_day SET local_day=(now() AT TIME ZONE 'Europe/Berlin')::date-1 WHERE user_id='two';
+      UPDATE daily_sheet_check_in SET check_in_day=(now() AT TIME ZONE 'Europe/Berlin')::date-1 WHERE user_id='two'`)
+    expect(await read()).toEqual({date:day(),answers:[],states:[],revision:0})
+    const previous=await db.query("SELECT states FROM journal_mood_day WHERE user_id='two' AND local_day=(now() AT TIME ZONE 'Europe/Berlin')::date-1")
+    expect(previous.rows).toEqual([{states:['focused']}])
     user='one'
     expect(await saveMood(day(),2,[])).toBe('ok')
     expect((await read()).states).toEqual([])

@@ -196,9 +196,6 @@ try {
       const header = await dialog
           .locator("[data-slot=dialog-title]")
           .boundingBox(),
-        footer = await dialog
-          .getByRole("button", { name: "Speichern", exact: true })
-          .boundingBox(),
         bounds = await dialog.boundingBox();
       await page.waitForTimeout(250);
       const stableFooter = await dialog

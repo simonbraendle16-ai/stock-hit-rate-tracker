@@ -6,7 +6,7 @@ import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core'
 import * as schema from './db/schema'
 import { NextRequest } from 'next/server'
 
-const state = vi.hoisted(() => ({ database: null as any, owner: 'isolated' }))
+const state = vi.hoisted(() => ({ database: null as import('drizzle-orm/pglite').PgliteDatabase<typeof schema> | null, owner: 'isolated' }))
 vi.mock('@/lib/db', () => ({ get db() { return state.database } }))
 vi.mock('@/lib/assistant-api', async importOriginal => ({
   ...await importOriginal<typeof import('./assistant-api')>(),
@@ -35,7 +35,7 @@ beforeAll(async () => {
     const columns = c.columns.filter(col => col.name !== 'brokerDetails').map(col => {
       const v = col.default
       const def = v === undefined ? '' : ' DEFAULT ' + (typeof v === 'string' ? `'${v.replaceAll("'", "''")}'`
-        : typeof v === 'number' || typeof v === 'boolean' ? String(v) : dialect.sqlToQuery(v as any).sql)
+        : typeof v === 'number' || typeof v === 'boolean' ? String(v) : dialect.sqlToQuery(v as import('drizzle-orm').SQL).sql)
       return `"${col.name}" ${col.getSQLType()}${col.primary ? ' PRIMARY KEY' : ''}${def}`
     })
     await pg.exec(`CREATE TABLE "${c.name}" (${columns.join(',')})`)
@@ -67,12 +67,12 @@ describe('cTrader broker evidence on isolated PostgreSQL', () => {
     expect((await importOrder(req('/broker-orders', later))).status).toBe(200)
     const page = await (await readOrders(req('/broker-orders?portfolioId=1'))).json()
     expect(page.items).toHaveLength(2)
-    const current = page.items.find((r: any) => r.broker === 'ctrader')
+    const current = page.items.find((r: {broker:string}) => r.broker === 'ctrader')
     expect(current.stopLoss).toBeNull(); expect(current.takeProfit).toBeNull()
     expect(current.brokerDetails.advancedTakeProfit).toEqual([])
     // An older repeated snapshot must not restore the removed protection.
     await importOrder(req('/broker-orders', order))
-    expect((await (await readOrders(req('/broker-orders?portfolioId=1'))).json()).items.find((r: any) => r.broker === 'ctrader').stopLoss).toBeNull()
+    expect((await (await readOrders(req('/broker-orders?portfolioId=1'))).json()).items.find((r: {broker:string}) => r.broker === 'ctrader').stopLoss).toBeNull()
   })
   it('rejects wrong account, wrong depot, live depot and another owner', async () => {
     for (const change of [{ brokerAccountId: 'other' }, { portfolioId: 2 }, { portfolioId: 3 }]) {

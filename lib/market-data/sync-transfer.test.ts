@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/pglite'
 import { getTableConfig } from 'drizzle-orm/pg-core'
 import { stock, symbolSyncRun, quoteSnapshot } from '@/lib/db/schema'
 
-const state = vi.hoisted(() => ({ db: null as any, quotes: vi.fn() }))
+const state = vi.hoisted(() => ({ db: null as import('drizzle-orm/pglite').PgliteDatabase | null, quotes: vi.fn() }))
 vi.mock('@/lib/db', () => ({ get db() { return state.db } }))
 vi.mock('./yahoo', () => ({ getYahooQuotes: state.quotes, getYahooQuoteViaChart: vi.fn() }))
 vi.mock('@/lib/link-trades', () => ({ linkLooseTrades: async () => ({ linked: 0 }) }))
@@ -20,7 +20,7 @@ describe('recurring symbol synchronization projects only operational columns', (
       }
       await pg.exec('CREATE UNIQUE INDEX quote_key ON quote_snapshot(provider,symbol)')
       state.db = drizzle(pg, { logger: { logQuery(sql, params) { queries.push({ sql, params }) } } })
-      await state.db.insert(stock).values([
+      await state.db!.insert(stock).values([
         { id: 1, userId: 'synthetic', ticker: 'AAPL', name: 'Synthetic one', market: 'aktien', providerSymbol: 'AAPL', resolutionStatus: 'ok', resolutionPinned: true, resolutionCandidates: 'x'.repeat(65536) },
         { id: 2, userId: 'synthetic', ticker: 'MSFT', name: 'Synthetic two', market: 'aktien', providerSymbol: 'MSFT', resolutionStatus: 'ok', resolutionPinned: true },
       ])
@@ -37,9 +37,9 @@ describe('recurring symbol synchronization projects only operational columns', (
         for (const q of reads) {
           expect(q.sql).not.toMatch(/resolutionCandidates|contractSize|chartUrl/)
           expect(q.sql).toContain('resolutionPinned')
-          const rows = (await pg.query(q.sql, q.params)).rows
+          const rows = (await pg.query<{id:number}>(q.sql, q.params)).rows
           expect(Buffer.byteLength(JSON.stringify(rows))).toBeLessThan(2000)
-          if (onlyStockIds) expect(rows.map((r: any) => r.id)).toEqual([1])
+          if (onlyStockIds) expect(rows.map(r => r.id)).toEqual([1])
         }
       }
     } finally { await pg.close() }

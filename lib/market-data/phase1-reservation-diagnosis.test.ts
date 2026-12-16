@@ -2,15 +2,14 @@ import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vites
 import { PGlite } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
 import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core'
-import { eq } from 'drizzle-orm'
-import { stock, trade, candleSeries, candleCollectRun } from '@/lib/db/schema'
 
-const state = vi.hoisted(() => ({ db: null as any, market: null as any, fetch: vi.fn(), quotes: vi.fn() }))
+import { stock, trade, candleSeries } from '@/lib/db/schema'
+
+const state = vi.hoisted(() => ({ db: null as import('drizzle-orm/pglite').PgliteDatabase | null, market: null as import('drizzle-orm/pglite').PgliteDatabase | null, fetch: vi.fn(), quotes: vi.fn() }))
 vi.mock('@/lib/db', () => ({ get db() { return state.db } }))
 vi.mock('./candle-store', () => ({ getStoredCandles: state.fetch }))
 vi.mock('./sync', () => ({ runSymbolSync: state.quotes }))
-import { runCandleCollect, COLLECTED_INTERVALS, claimCollectHour } from './phase1-candle-collect.fixture'
-import { activeTradeInstruments } from './active-trade-demand'
+import { runCandleCollect } from './phase1-candle-collect.fixture'
 import { readFileSync } from 'node:fs'
 vi.mock('./database',()=>({get marketDb(){return state.market}}))
 
@@ -25,7 +24,7 @@ beforeAll(async () => {
     const columns = config.columns.map(c => {
       const v = c.default
       const d = v === undefined ? '' : ' DEFAULT ' + (typeof v === 'string' ? "'" + v.replaceAll("'", "''") + "'" :
-        typeof v === 'number' || typeof v === 'boolean' ? String(v) : dialect.sqlToQuery(v as any).sql)
+        typeof v === 'number' || typeof v === 'boolean' ? String(v) : dialect.sqlToQuery(v as import('drizzle-orm').SQL).sql)
       return `"${c.name}" ${c.getSQLType()}${c.primary ? ' PRIMARY KEY' : ''}${d}`
     })
     // composite key is created separately below
@@ -37,22 +36,21 @@ beforeAll(async () => {
 afterAll(async () => { await pg.close();await marketPg.close() })
 beforeEach(async () => {
   await pg.exec('TRUNCATE stock,trade,background_job_gate,automatic_candle_budget,automatic_candle_fetch,automatic_provider_day RESTART IDENTITY')
-  await state.db.insert(stock).values({ id: 1, userId: 'synthetic', ticker: 'TEST', name: 'Isolated', market: 'aktien',
+  await state.db!.insert(stock).values({ id: 1, userId: 'synthetic', ticker: 'TEST', name: 'Isolated', market: 'aktien',
     providerSymbol: 'TEST', provider: 'yahoo', resolutionStatus: 'ok' })
   await marketPg.exec('TRUNCATE candle_series,candle_collect_run RESTART IDENTITY')
   state.fetch.mockReset().mockResolvedValue([])
   state.quotes.mockReset().mockResolvedValue({ error: null, quotesFailed: 0 })
 })
 async function addTrade(id: number, status = 'aktiv', stockId = 1, userId = 'synthetic') {
-  await state.db.insert(trade).values({ id, stockId, userId, ticker: 'TEST', name: 'Isolated', status })
+  await state.db!.insert(trade).values({ portfolioId: 1, entryPrice: 1, direction: 'long', id, stockId, userId, ticker: 'TEST', status })
 }
-async function nextHour() { await pg.exec(`UPDATE background_job_gate SET "ranAt"=now()-interval '61 minutes'`) }
 
 
 describe('phase 1 real shared-reservation diagnosis', () => {
   it.each([true, false])('quote reservation present=%s reproduces conflict with a control', async used => {
     await addTrade(1)
-    await state.db.update(stock).set({ provider: 'twelvedata', providerSymbol: 'XAUUSD' })
+    await state.db!.update(stock).set({ provider: 'twelvedata', providerSymbol: 'XAUUSD' })
     const errors: string[] = []
     let upstream = 0
     const fetch = async (symbol: string, market: string, interval: string) => {
@@ -62,7 +60,7 @@ describe('phase 1 real shared-reservation diagnosis', () => {
       catch (e) { errors.push((e as Error).message); throw e }
       if (reservation.token) {
         upstream++
-        await state.market.insert(candleSeries).values({ symbol, market, interval, candleCount: 1, fetchedAt: new Date() }).onConflictDoUpdate({ target: [candleSeries.symbol, candleSeries.interval], set: { fetchedAt: new Date() } })
+        await state.market!.insert(candleSeries).values({ symbol, market, interval, candleCount: 1, fetchedAt: new Date() }).onConflictDoUpdate({ target: [candleSeries.symbol, candleSeries.interval], set: { fetchedAt: new Date() } })
         await finishAutomaticCandles(key, reservation.token, null)
       }
       return []

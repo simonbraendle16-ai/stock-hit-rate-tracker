@@ -164,7 +164,21 @@ function theme(color){
 }
 theme(pref('color')||'mint')
 
-const data=parent.sessionData.watch;
+let data=parent.sessionData.watch;
+const updateStatus=document.createElement('span')
+updateStatus.setAttribute('role','status')
+$('count').after(updateStatus)
+function watchStatus(){
+ updateStatus.textContent=parent.sessionData.watchPending?'Kursdaten laden …':parent.sessionData.watchFailed?'Kursdaten nicht verfügbar':''
+}
+watchStatus()
+window.refreshWatch=()=>{
+ const focused=document.activeElement?.dataset?.watchId
+ data=parent.sessionData.watch
+ render()
+ watchStatus()
+ if(focused)document.querySelector('[data-watch-id="'+CSS.escape(focused)+'"]')?.focus({preventScroll:true})
+}
 const folded=new Set(JSON.parse(pref('folds')||'[]'))
 for(const [title] of data)$('category').add(new Option(title,title))
 let keys=[]
@@ -197,7 +211,7 @@ function render(){
  if(!hidden)for(const [symbol,name,price,unit,change,tags,values,id] of matches){
  const row=document.createElement('div');row.className='grid entry'
  row.innerHTML='<strong>'+escapeText(symbol)+'</strong><span>'+escapeText(name)+(tags?'<small>'+escapeText(tags)+'</small>':'')+'</span><span>'+escapeText(price)+' <em>'+escapeText(unit)+'</em></span>'+line(values,change)+'<span class="'+(change<0?'minus':change>0?'plus':'')+'">'+(change>0?'+':'')+(change==null?'—':change.toFixed(2).replace('.',',')+' %')+'</span>'
- row.tabIndex=0; row.role='link';row.style.cursor='pointer'
+ row.dataset.watchId=id;row.tabIndex=0; row.role='link';row.style.cursor='pointer'
  row.onclick=()=>window.top.location.assign('/stock/'+id)
  row.onkeydown=e=>{if(e.key==='Enter')row.click()}
  group.append(row)

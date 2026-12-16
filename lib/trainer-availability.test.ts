@@ -14,7 +14,7 @@ import { NextRequest } from 'next/server'
 describe('retired trainer cannot consume database/auth reads or mutate historical data', () => {
   it('blocks trainer reads and writes at the shared server guard before authentication', async () => {
     const operations = [
-      () => getTrainingStats(), () => startTrainingSession({} as any),
+      () => getTrainingStats(), () => startTrainingSession({mode:'',timeframe:''}),
       () => deleteTrainingAnnotation(1), () => listSessionTrades(1),
       () => endTrainingSession(1),
     ]

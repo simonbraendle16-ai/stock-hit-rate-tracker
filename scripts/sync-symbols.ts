@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 /** DATABASE_URL aus der Umgebung oder ersatzweise aus .env.local (wie next dev). */
 function loadEnv() {
   const here = dirname(fileURLToPath(import.meta.url))
-  let raw = ''
+  let raw: string
   try {
     raw = readFileSync(join(here, '..', '.env.local'), 'utf8')
   } catch {

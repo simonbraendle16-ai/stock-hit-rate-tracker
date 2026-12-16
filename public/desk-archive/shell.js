@@ -17,10 +17,10 @@ const icons=[
 function icon(i){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'}
 const themes={mint:['Türkis','#36ffe5'],blue:['Eisblau','#65cdff'],purple:['Violett','#bd98ff']}
 function pref(key,value){try{if(value===undefined)return localStorage.getItem('desk.'+key);localStorage.setItem('desk.'+key,value)}catch{}}
-let theme=Object.hasOwn(themes,pref('theme'))?pref('theme'):'mint',account='all',frame,index=-1,version=0
+let theme=Object.hasOwn(themes,pref('theme'))?pref('theme'):'mint',frame,index=-1
 const narrow=matchMedia('(max-width:1050px)'),panel=$('#panel'),content=$('#content')
 const session={pause:{},journal:[],trades:null}
-const closed=()=>document.body.classList.contains('closed')
+const isSidebarClosed=()=>document.body.classList.contains('closed')
 function side(hide){
  document.body.classList.toggle('closed',hide)
  $('#rail').inert=hide
@@ -31,15 +31,11 @@ function side(hide){
 function updateSide(){side(narrow.matches||pref('closed')==='true')}
 narrow.onchange=updateSide
 ;['toggle','search','depot','settings','profile'].forEach((id,k)=>$('#'+id).insertAdjacentHTML('afterbegin',icon(8+k)))
-$('#toggle').onclick=()=>{side(!closed());if(!narrow.matches)pref('closed',closed())}
+$('#toggle').onclick=()=>{side(!isSidebarClosed());if(!narrow.matches)pref('closed',isSidebarClosed())}
 window.activePage=()=>frame?.contentWindow
-function setDepot(value){
- account=value;$('#depot').innerHTML=icon(10)+(value==='all'?'Alle Depots':value)
-}
 function nav(){
  $('#links').innerHTML=names.map((n,k)=>([1,3,6].includes(k)?'<hr>':'')+'<button data-index="'+k+'" '+(index===k?'class="current" aria-current="page"':'')+'>'+icon(k)+n+'</button>'+(!index&&!k?'<button class="sub" data-anchor="activity">Aktivität</button><button class="sub" data-anchor="banner">Monatsrückblick</button>':'')).join('')
 }
-function canLeave(){return !frame?.contentWindow?.deskDirty?.()||confirm('Ungespeicherte Eingaben verwerfen und den Bereich wechseln?')}
 function display(title,html){
  $('#heading').textContent=title;content.innerHTML=html
  if(narrow.matches)side(true)
@@ -61,7 +57,7 @@ window.tradeMark=function mark(symbol){
  return '<svg class="mark" aria-hidden="true" viewBox="0 0 40 40">'+Array.from({length:n},(_,i)=>'<ellipse cx="20" cy="12" rx="5" ry="9" transform="rotate('+360*i/n+' 20 20)"/>').join('')+'</svg>'
 }
 window.sessionData=session
-window.closedSide=()=>closed()||narrow.matches
+window.closedSide=()=>isSidebarClosed()||narrow.matches
 window.activeTheme=()=>theme
 index=7
 nav()

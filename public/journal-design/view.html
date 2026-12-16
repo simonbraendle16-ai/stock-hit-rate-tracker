@@ -283,19 +283,28 @@ function render(){
 $('#earlier').onclick=()=>{offset-=3;render()};$('#later').onclick=()=>{offset+=3;render()};
 function switchTo(d){selectedEntry=null;month=-1;offset=0;demo=d;$('#notice').textContent='';render()}
 $('#year').onclick=()=>switchTo(demo);$('#demo').onclick=()=>switchTo(true);$('#mine').onclick=()=>switchTo(false);
-own=parent.sessionData.journal
-const ready=Promise.resolve(!parent.loadFailed)
-const years=[...new Set([year,...own.map(entry=>entry.year)])].sort((a,b)=>b-a)
 const yearPicker=document.createElement('select')
 yearPicker.setAttribute('aria-label','Journaljahr')
-for(const y of years)yearPicker.add(new Option(y,y))
-year=own[0]?.year||year
-yearPicker.value=year
 yearPicker.onchange=()=>{year=Number(yearPicker.value);switchTo(false)}
-if(years.length>1)$('#year').after(yearPicker)
-render()
-if(parent.loadFailed)$('#notice').textContent='Journal konnte nicht geladen werden. Bitte neu laden.'
-if(parent.loadFailed) $('#mine').onclick=()=>{$('#notice').textContent='Einträge konnten nicht geladen werden. Bitte neu laden.'};
+$('#mine').disabled=true
+$('#notice').setAttribute('role','status')
+$('#notice').textContent='Journal wird geladen …'
+const ready=parent.journalReady.then(ok=>{
+ if(!ok){
+  $('#notice').textContent='Journal konnte nicht geladen werden. Bitte neu laden.'
+  return false
+ }
+ own=parent.sessionData.journal
+ const years=[...new Set([year,...own.map(entry=>entry.year)])].sort((a,b)=>b-a)
+ for(const y of years)yearPicker.add(new Option(y,y))
+ year=own[0]?.year||year
+ yearPicker.value=year
+ if(years.length>1)$('#year').after(yearPicker)
+ $('#mine').disabled=false
+ $('#notice').textContent=''
+ render()
+ return true
+})
 let step=0,attachment=null,url='',saving=false,lastText='',imageJob=0;
 const val=id=>$('#'+id).value.trim(),error=t=>$('#error').textContent=t;
 function stage(i){
@@ -336,7 +345,7 @@ $('#forward').onclick=async()=>{
  const {attachment:preview,...text}=record;
  const result=await fetch('/journal/personal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text)});
  if(!result.ok)throw Error();
- dirtyNote=false;year=text.year;yearPicker.value=year;own.unshift(text);switchTo(false);$('#notice').textContent='Eintrag im Journal gespeichert.';editor.close();all('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''});lastText='';setImage(null,'')
+ dirtyNote=false;year=text.year;yearPicker.value=year;own.unshift(text);switchTo(false);$('#notice').textContent='Eintrag im Journal gespeichert.';editor.close();editor.querySelectorAll('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''});lastText='';setImage(null,'')
  }catch{error('Speichern fehlgeschlagen. Dein Entwurf bleibt in diesem Fenster erhalten.')}finally{saving=false;$('#forward').disabled=false}
 };
 
@@ -371,7 +380,7 @@ window.deskDirty=()=>dirtyNote||!!attachment
 function closeDraft(){
  if(window.deskDirty()&&!confirm('Entwurf verwerfen?'))return
  dirtyNote=false;imageJob++;editor.close()
- all('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''})
+ editor.querySelectorAll('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''})
  lastText='';editor.classList.remove('large');setImage(null,'')
 }
 editor.oncancel=e=>{e.preventDefault();if(!saving)editor.classList.contains('large')?enlarge():closeDraft()}

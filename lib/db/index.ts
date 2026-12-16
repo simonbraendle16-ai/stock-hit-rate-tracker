@@ -14,14 +14,16 @@ const operationDeadlines=new AsyncLocalStorage<number>()
 // Transaction cleanup must remain possible after the working deadline expired.
 pool.on('connect',client=>{
   const original=client.query.bind(client)
-  client.query=((config:any,...args:any[])=>{
+  // Keep pg's overloads at the boundary. Forward values and callbacks unchanged.
+  client.query=((config:string | {text?:string},...args:unknown[])=>{
     const deadline=operationDeadlines.getStore()
-    if(deadline==null)return (original as any)(config,...args)
+    if(deadline==null)return Reflect.apply(original,client,[config,...args])
     const text=typeof config==='string'?config:config?.text??''
     const cleanup=/^\s*(?:ROLLBACK|COMMIT|RELEASE)\b/i.test(text)
     const remaining=cleanup?4_000:Math.min(4_000,deadline-Date.now())
     if(remaining<=0)throw new Error('Depotzyklus hat sein Datenbank-Zeitbudget erreicht; gespeicherte Arbeit wird fortgesetzt.')
-    return (original as any)(typeof config==='string'?{text:config,query_timeout:remaining}:{...config,query_timeout:remaining},...args)
+    const timed={...(typeof config==='string'?{text:config}:config),query_timeout:remaining}
+    return Reflect.apply(original,client,[timed,...args])
   }) as typeof client.query
 })
 

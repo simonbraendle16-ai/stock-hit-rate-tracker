@@ -2,18 +2,17 @@ import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vites
 import { PGlite } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
 import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core'
-import { eq } from 'drizzle-orm'
-import { stock, trade, candleSeries, candleCollectRun, symbolSyncRun, quoteSnapshot } from '@/lib/db/schema'
 
-const state = vi.hoisted(() => ({ db: null as any, market: null as any, fetch: vi.fn(), quotes: vi.fn(), provider: vi.fn() }))
+import { stock, trade, candleSeries, symbolSyncRun, quoteSnapshot } from '@/lib/db/schema'
+
+const state = vi.hoisted(() => ({ db: null as import('drizzle-orm/pglite').PgliteDatabase | null, market: null as import('drizzle-orm/pglite').PgliteDatabase | null, fetch: vi.fn(), quotes: vi.fn(), provider: vi.fn() }))
 vi.mock('@/lib/db', () => ({ get db() { return state.db } }))
 vi.mock('./index', () => ({ resolveProvider: () => ({ getCandles: state.provider }), providerByName: () => ({ getCandles: state.provider }) }))
 vi.mock('./yahoo', () => ({ getYahooQuotes: state.quotes, getYahooQuoteViaChart: vi.fn() }))
 vi.mock('@/lib/link-trades', () => ({ linkLooseTrades: async () => ({ linked: 0 }) }))
 import { getStoredCandles } from './candle-store'
-import { AutomaticCandlePlan, AutomaticCandleDeferred } from '../automatic-candle-plan'
-import { runCandleCollect, COLLECTED_INTERVALS, claimCollectHour } from './candle-collect'
-import { activeTradeInstruments } from './active-trade-demand'
+import { AutomaticCandlePlan } from '../automatic-candle-plan'
+import { runCandleCollect, COLLECTED_INTERVALS } from './candle-collect'
 import { readFileSync } from 'node:fs'
 vi.mock('./database',()=>({get marketDb(){return state.market}}))
 
@@ -28,7 +27,7 @@ beforeAll(async () => {
     const columns = config.columns.map(c => {
       const v = c.default
       const d = v === undefined ? '' : ' DEFAULT ' + (typeof v === 'string' ? "'" + v.replaceAll("'", "''") + "'" :
-        typeof v === 'number' || typeof v === 'boolean' ? String(v) : dialect.sqlToQuery(v as any).sql)
+        typeof v === 'number' || typeof v === 'boolean' ? String(v) : dialect.sqlToQuery(v as import('drizzle-orm').SQL).sql)
       return `"${c.name}" ${c.getSQLType()}${c.primary ? ' PRIMARY KEY' : ''}${d}`
     })
     // composite key is created separately below
@@ -41,7 +40,7 @@ beforeAll(async () => {
 afterAll(async () => { await pg.close();await marketPg.close() })
 beforeEach(async () => {
   await pg.exec('TRUNCATE stock,trade,symbol_sync_run,quote_snapshot,background_job_gate,automatic_candle_budget,automatic_candle_fetch,automatic_provider_day RESTART IDENTITY')
-  await state.db.insert(stock).values({ id: 1, userId: 'synthetic', ticker: 'TEST', name: 'Isolated', market: 'aktien',
+  await state.db!.insert(stock).values({ id: 1, userId: 'synthetic', ticker: 'TEST', name: 'Isolated', market: 'aktien',
     providerSymbol: 'TEST', provider: 'yahoo', resolutionStatus: 'ok' })
   await marketPg.exec('TRUNCATE candle_cache,candle_series,candle_collect_run RESTART IDENTITY')
   state.fetch.mockReset().mockResolvedValue([])
@@ -49,15 +48,14 @@ beforeEach(async () => {
   state.provider.mockReset().mockResolvedValue([{time:1000,open:99,high:102,low:98,close:101,volume:0}])
 })
 async function addTrade(id: number, status = 'aktiv', stockId = 1, userId = 'synthetic') {
-  await state.db.insert(trade).values({ id, stockId, userId, ticker: 'TEST', name: 'Isolated', status })
+  await state.db!.insert(trade).values({ portfolioId: 1, entryPrice: 1, direction: 'long', id, stockId, userId, ticker: 'TEST', status })
 }
-async function nextHour() { await pg.exec(`UPDATE background_job_gate SET "ranAt"=now()-interval '61 minutes'`) }
 
 
 
 async function gold(alias = 'XAUUSD') {
   await addTrade(1)
-  await state.db.update(stock).set({ provider: 'twelvedata', providerSymbol: alias, market: 'rohstoffe' })
+  await state.db!.update(stock).set({ provider: 'twelvedata', providerSymbol: alias, market: 'rohstoffe' })
 }
 async function minuteAvailable() {
   await pg.exec(`UPDATE automatic_candle_fetch SET "leaseUntil"=now()-interval '65 seconds' WHERE "completedAt" IS NOT NULL`)
@@ -72,8 +70,8 @@ describe('phase 4 real snapshot/store/reservation/collector integration in isola
     expect(main).toMatchObject({error:null,seriesFailed:0,seriesDue:2,seriesDeferred:2,providerFetched:1,complete:false,outcome:'deferred'})
     expect(state.provider).toHaveBeenCalledExactlyOnceWith('XAU/USD','5min',undefined)
     expect(await attempts()).toBe(1)
-    expect((await state.db.select().from(quoteSnapshot))[0]).toMatchObject({symbol:'XAUUSD',price:101,quotedAt:1000,failCount:0})
-    expect((await state.market.select().from(candleSeries)).map((r:any)=>r.interval)).toEqual(['5min'])
+    expect((await state.db!.select().from(quoteSnapshot))[0]).toMatchObject({symbol:'XAUUSD',price:101,quotedAt:1000,failCount:0})
+    expect((await state.market!.select().from(candleSeries)).map((r)=>r.interval)).toEqual(['5min'])
     await minuteAvailable()
     expect(await runCandleCollect({phase:'limited-1'})).toMatchObject({seriesFailed:0,seriesDeferred:1,seriesReused:1,providerFetched:1})
     await minuteAvailable()
@@ -116,10 +114,10 @@ describe('phase 4 real snapshot/store/reservation/collector integration in isola
     expect(await runCandleCollect({})).toMatchObject({seriesFailed:0,quotesDeferred:1,seriesDeferred:3,complete:false,outcome:'deferred',error:null})
     expect(state.provider).not.toHaveBeenCalled()
     expect(await attempts()).toBe(1)
-    expect(await state.market.select().from(candleSeries)).toHaveLength(0)
+    expect(await state.market!.select().from(candleSeries)).toHaveLength(0)
     await minuteAvailable()
     expect(await runCandleCollect({phase:'limited-1'})).toMatchObject({quotesDeferred:0,providerFetched:1,seriesDeferred:2,error:null})
-    expect(await state.db.select().from(quoteSnapshot)).toHaveLength(1)
+    expect(await state.db!.select().from(quoteSnapshot)).toHaveLength(1)
     await minuteAvailable()
     expect(await runCandleCollect({phase:'limited-2'})).toMatchObject({seriesDeferred:1,complete:false,outcome:'deferred'})
     expect(state.provider).toHaveBeenCalledTimes(2)
@@ -137,9 +135,9 @@ describe('phase 4 real snapshot/store/reservation/collector integration in isola
       expect(state.provider).toHaveBeenCalledTimes(1)
       expect(await attempts()).toBe(1)
       if(failure!=='snapshot') {
-        const rows=await state.market.select().from(candleSeries)
-        expect(rows.every((r:any)=>r.fetchedAt===null)).toBe(true)
-        expect((await state.db.select().from(quoteSnapshot))).toHaveLength(0)
+        const rows=await state.market!.select().from(candleSeries)
+        expect(rows.every((r)=>r.fetchedAt===null)).toBe(true)
+        expect((await state.db!.select().from(quoteSnapshot))).toHaveLength(0)
       }
     } finally {
       if(failure==='storage') await marketPg.exec('DROP TRIGGER synthetic_failure ON candle_cache; DROP FUNCTION fail_write()')
@@ -152,18 +150,18 @@ describe('phase 4 real snapshot/store/reservation/collector integration in isola
     expect(reports.every(r=>r.seriesFailed===0 && r.error===null)).toBe(true)
     expect(state.provider).toHaveBeenCalledTimes(2)
     expect(await attempts()).toBe(2)
-    expect((await state.market.select().from(candleSeries))).toHaveLength(2)
+    expect((await state.market!.select().from(candleSeries))).toHaveLength(2)
     expect(reports.every(r=>!r.complete)).toBe(true)
   })
   it('retains stale and failed series as outstanding and refreshes them in later eligible slots', async () => {
     await gold()
-    await state.market.insert(candleSeries).values({symbol:'XAUUSD',market:'rohstoffe',interval:'1day',candleCount:1,fetchedAt:new Date(0)})
+    await state.market!.insert(candleSeries).values({symbol:'XAUUSD',market:'rohstoffe',interval:'1day',candleCount:1,fetchedAt:new Date(0)})
     expect(await runCandleCollect({})).toMatchObject({seriesDeferred:2,error:null})
     await minuteAvailable()
     expect(await runCandleCollect({phase:'limited-1'})).toMatchObject({seriesDeferred:1,error:null})
     await minuteAvailable()
     expect(await runCandleCollect({phase:'limited-2'})).toMatchObject({complete:true,error:null})
-    expect((await state.market.select().from(candleSeries)).every((r:any)=>r.fetchedAt.getTime()>0)).toBe(true)
+    expect((await state.market!.select().from(candleSeries)).every((r)=>r.fetchedAt!==null && r.fetchedAt.getTime()>0)).toBe(true)
     expect(state.provider).toHaveBeenCalledTimes(3)
   })
   it('same-key repetition with one plan reuses the completed reservation and keeps unrelated intervals deferred', async () => {
@@ -185,7 +183,7 @@ describe('phase 4 real snapshot/store/reservation/collector integration in isola
     await pg.exec(`UPDATE background_job_gate SET "ranAt"=now()-interval '61 minutes' WHERE job='active-trade-market-data:limited-1'`)
     expect(await runCandleCollect({phase:'limited-1'})).toMatchObject({complete:true,seriesReused:1,providerFetched:0})
     expect(state.provider).toHaveBeenCalledTimes(3)
-    expect(await state.db.select().from(quoteSnapshot)).toHaveLength(1)
+    expect(await state.db!.select().from(quoteSnapshot)).toHaveLength(1)
   })
   it('does not equate an A reservation with missing B candles or fabricate freshness', async () => {
     const key='twelvedata|rohstoffe|XAUUSD|5min'
@@ -193,11 +191,11 @@ describe('phase 4 real snapshot/store/reservation/collector integration in isola
     await expect(getStoredCandles('XAUUSD','rohstoffe','5min',{automatic:true,automaticRole:'archive',provider:'twelvedata',requireFresh:true,forceRefresh:true,limit:1})).rejects.toThrow('ohne gespeicherte')
     expect(state.provider).not.toHaveBeenCalled()
     expect(await attempts()).toBe(1)
-    expect(await state.market.select().from(candleSeries)).toHaveLength(0)
+    expect(await state.market!.select().from(candleSeries)).toHaveLength(0)
   })
   it('mixed main demand retains ordinary quote and archive supply without repeating it in limited phases', async () => {
     await gold()
-    await state.db.insert(stock).values({id:2,userId:'synthetic',ticker:'ORDINARY',name:'Synthetic',market:'aktien',providerSymbol:'ORDINARY',provider:'yahoo',resolutionStatus:'ok'})
+    await state.db!.insert(stock).values({id:2,userId:'synthetic',ticker:'ORDINARY',name:'Synthetic',market:'aktien',providerSymbol:'ORDINARY',provider:'yahoo',resolutionStatus:'ok'})
     await addTrade(2,'aktiv',2)
     expect(await runCandleCollect({})).toMatchObject({seriesFailed:0,seriesDeferred:2})
     const ordinary=state.provider.mock.calls.filter(c=>c[0]==='ORDINARY').length
@@ -210,7 +208,7 @@ describe('phase 4 real snapshot/store/reservation/collector integration in isola
   })
   it('continues ordinary rows omitted by a capped main without refetching completed series', async () => {
     await gold()
-    await state.db.insert(stock).values({id:2,userId:'synthetic',ticker:'ORDINARY',name:'Synthetic',market:'aktien',providerSymbol:'ORDINARY',provider:'yahoo',resolutionStatus:'ok'})
+    await state.db!.insert(stock).values({id:2,userId:'synthetic',ticker:'ORDINARY',name:'Synthetic',market:'aktien',providerSymbol:'ORDINARY',provider:'yahoo',resolutionStatus:'ok'})
     await addTrade(2,'aktiv',2)
     expect(await runCandleCollect({maxFetches:1})).toMatchObject({seriesDeferred:COLLECTED_INTERVALS.length+1,complete:false})
     expect(await runCandleCollect({})).toMatchObject({ran:false,seriesDeferred:COLLECTED_INTERVALS.length+1})

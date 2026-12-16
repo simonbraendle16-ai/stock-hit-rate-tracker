@@ -773,7 +773,7 @@ export function PriceChart({
         ? deleteAllTrainingAnnotations(trainingSessionId)
         : deleteAllDrawings(stockId!)
     p.catch(() => setDrawError('Zeichnungen konnten nicht gelöscht werden.'))
-  }, [stockId, trainingSessionId, drawingsEnabled, fluechtig])
+  }, [stockId, trainingSessionId, drawingsEnabled, fluechtig, setDrawings])
   // Debounce-Timer je Zeichnung, damit Verschieben nicht jede Mausbewegung speichert.
   const persistTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
   /** Wann eine Zeichnung zuletzt bewegt wurde — bündelt eine Zieh-Bewegung im Journal. */
@@ -810,7 +810,7 @@ export function PriceChart({
         merken({ art: 'erstellt', d })
       }).catch(() => setDrawError('Zeichnung konnte nicht gespeichert werden.'))
     },
-    [stockId, trainingSessionId, drawingsEnabled, fluechtig, zeichenStandards, merken],
+    [stockId, trainingSessionId, drawingsEnabled, fluechtig, zeichenStandards, merken, setDrawings],
   )
 
   /**
@@ -842,7 +842,7 @@ export function PriceChart({
           : updateDrawing({ id, points: punkte, style })
       p.catch(() => setDrawError('Zeichnung konnte nicht gespeichert werden.'))
     },
-    [trainingSessionId, fluechtig, merken],
+    [trainingSessionId, fluechtig, merken, setDrawings],
   )
 
   /**
@@ -889,7 +889,7 @@ export function PriceChart({
         return neu.id
       })
     },
-    [fluechtig, trainingSessionId, stockId],
+    [fluechtig, trainingSessionId, stockId, setDrawings],
   )
 
   const zeichnungEntfernen = useCallback(
@@ -900,7 +900,7 @@ export function PriceChart({
       const p = trainingSessionId != null ? deleteTrainingAnnotation(id) : deleteDrawing(id)
       p.catch(() => setDrawError('Zeichnung konnte nicht gelöscht werden.'))
     },
-    [fluechtig, trainingSessionId],
+    [fluechtig, trainingSessionId, setDrawings],
   )
 
   /**
@@ -938,7 +938,7 @@ export function PriceChart({
           : updateDrawing({ id, points: stand.points, style: stand.style })
       p.catch(() => setDrawError('Zeichnung konnte nicht gespeichert werden.'))
     },
-    [fluechtig, trainingSessionId],
+    [fluechtig, trainingSessionId, setDrawings],
   )
 
   /**
@@ -1157,7 +1157,7 @@ export function PriceChart({
         }, 500),
       )
     },
-    [trainingSessionId, fluechtig],
+    [trainingSessionId, fluechtig, merken, setDrawings],
   )
 
   /** Eine Zeichnung entfernen — gemeinsamer Weg für Entf-Taste und Radiergummi. */
@@ -1176,7 +1176,7 @@ export function PriceChart({
         trainingSessionId != null ? deleteTrainingAnnotation(id) : deleteDrawing(id)
       p.catch(() => setDrawError('Zeichnung konnte nicht gelöscht werden.'))
     },
-    [trainingSessionId, fluechtig, merken],
+    [trainingSessionId, fluechtig, merken, setDrawings],
   )
 
   const handleDeleteSelected = useCallback(() => {

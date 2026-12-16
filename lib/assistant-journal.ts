@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { insight, journalEntry, trade } from '@/lib/db/schema'
+import { journalEntry, trade } from '@/lib/db/schema'
 import { ApiError, positiveId } from '@/lib/assistant-api'
 import { normalizeInsightInput, normalizeJournalInput, type EvidenceRef, type InsightInput, type JournalInput } from '@/lib/journal'
 import { and, eq, inArray } from 'drizzle-orm'

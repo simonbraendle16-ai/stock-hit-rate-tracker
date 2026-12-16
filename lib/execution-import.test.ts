@@ -8,8 +8,8 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {ImportedExecutionCard} from '../components/imported-execution-card'
 import {NextRequest} from 'next/server'
 import * as schema from './db/schema'
-const state=vi.hoisted(()=>({database:null as any,tx:null as any}))
-vi.mock('@/lib/db',()=>({get db(){return state.tx??state.database},inDatabaseTransaction:async(fn:()=>Promise<unknown>)=>state.database.transaction(async(tx:any)=>{state.tx=tx;try{return await fn()}finally{state.tx=null}})}))
+const state=vi.hoisted(()=>({database: null as import('drizzle-orm/pglite').PgliteDatabase<typeof schema> | null,tx: null as import('drizzle-orm/pglite').PgliteDatabase<typeof schema> | null}))
+vi.mock('@/lib/db',()=>({get db(){return state.tx??state.database},inDatabaseTransaction:async(fn:()=>Promise<unknown>)=>state.database!.transaction(async (tx)=>{state.tx=tx;try{return await fn()}finally{state.tx=null}})}))
 import {importExecution} from './execution-import-service'
 import {normalizeExecutionImport,type ExecutionImport} from './execution-import'
 import {tradeNetPnl,tradePlannedRisk,ratedRMultiples,computeEquityStats} from './trade-stats'
@@ -31,7 +31,7 @@ beforeAll(async()=>{
   for(const table of [schema.portfolio,schema.trade,schema.brokerOrder,schema.assistantApiToken,schema.tradeEvent,schema.tradeActionRequest]){
     const c=getTableConfig(table)
     const columns=c.columns.map(col=>{
-      const v=col.default,def=v===undefined?'':' DEFAULT '+(typeof v==='string'?`'${v.replaceAll("'","''")}'`:typeof v==='number'||typeof v==='boolean'?String(v):dialect.sqlToQuery(v as any).sql)
+      const v=col.default,def=v===undefined?'':' DEFAULT '+(typeof v==='string'?`'${v.replaceAll("'","''")}'`:typeof v==='number'||typeof v==='boolean'?String(v):dialect.sqlToQuery(v as import('drizzle-orm').SQL).sql)
       return `"${col.name}" ${col.getSQLType()}${col.primary?' PRIMARY KEY':''}${col.notNull?' NOT NULL':''}${def}`
     })
     await pg.exec(`CREATE TABLE "${c.name}" (${columns.join(',')})`)
@@ -87,7 +87,7 @@ describe('outcome import without inventing an original plan',()=>{
   })
   it('uses actual API authentication and ownership before importing',async()=>{
     const token='sat_'+'t'.repeat(43),readToken='sat_'+'r'.repeat(43)
-    await state.database.insert(schema.assistantApiToken).values([
+    await state.database!.insert(schema.assistantApiToken).values([
       {userId:'owner',name:'Synthetic write',tokenHash:hashToken(token),scopes:['trades:read','trades:write']},
       {userId:'owner',name:'Synthetic read',tokenHash:hashToken(readToken),scopes:['trades:read']},
     ])
@@ -104,11 +104,11 @@ describe('outcome import without inventing an original plan',()=>{
     const receipt={import:body('closing-open'),reason:'Observed broker close'}
     const key='00000000-0000-4000-8000-000000000001'
     const apply=()=>mutateTrade('owner',row.id,row.version,key,'execution-import-close',receipt,t=>closeImportedExecution('owner',t,receipt))
-    const saved=await apply() as any, again=await apply() as any
+    const saved=await apply() as typeof schema.trade.$inferSelect, again=await apply() as typeof schema.trade.$inferSelect
     expect(saved.id).toBe(row.id);expect(saved.version).toBe(row.version+1);expect(saved.status).toBe('abgeschlossen')
     expect(saved.stopLoss).toBeNull();expect(saved.takeProfit).toBeNull();expect(saved.positionSize).toBeNull()
     expect(saved.reviewStatus).toBe(row.reviewStatus);expect(saved.notes).toBe(row.notes)
-    expect(saved.externalSource.execution.net).toBe(-10.06);expect(again.id).toBe(row.id)
+    expect(saved.externalSource?.execution?.net).toBe(-10.06);expect(again.id).toBe(row.id)
     const notes=await pg.query('SELECT * FROM trade_event WHERE "tradeId"=$1',[row.id])
     expect(notes.rows).toHaveLength(1);expect(JSON.parse(String((notes.rows[0] as {payload:string}).payload)).before).toEqual(row.externalSource)
     const reimport=await importExecution('owner',body('closing-open'))
@@ -119,7 +119,7 @@ describe('outcome import without inventing an original plan',()=>{
     const raw={...body('guarded-open'),execution:{...execution,positionId:'guarded-open',closingUid:null,closeTime:null,closePrice:null,closeReason:null,gross:null,net:null}}
     const {row}=await importExecution('owner',raw)
     const receipt={import:body('guarded-open'),reason:'Observed close'}
-    const mutate=(owner:string,version:number,key:string,b:any)=>mutateTrade(owner,row.id,version,key,'execution-import-close',b,t=>closeImportedExecution(owner,t,b))
+    const mutate=(owner:string,version:number,key:string,b:Parameters<typeof closeImportedExecution>[2])=>mutateTrade(owner,row.id,version,key,'execution-import-close',b,t=>closeImportedExecution(owner,t,b))
     await expect(mutate('other',row.version,'guard-owner',receipt)).rejects.toThrow('nicht gefunden')
     await expect(mutate('owner',row.version+1,'guard-version',receipt)).rejects.toThrow('inzwischen')
     for(const executionPatch of [{positionId:'different'},{openPrice:101},{volumeLots:0.02}]){

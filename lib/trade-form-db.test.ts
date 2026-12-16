@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/pglite'
 import * as schema from './db/schema'
 import { getContractSpecFor, getTradeFormInstrumentFor } from '../app/actions/stocks'
 
-const state = vi.hoisted(() => ({ db: null as any }))
+const state = vi.hoisted(() => ({ db: null as import('drizzle-orm/pglite').PgliteDatabase<typeof schema> | null }))
 vi.mock('@/lib/db', () => ({ get db() { return state.db } }))
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: async () => ({ user: { id: 'form-qa' } }) } } }))
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }))

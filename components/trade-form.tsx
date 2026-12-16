@@ -5,7 +5,7 @@ import type React from 'react'
 import { formNumber } from '@/lib/form-number'
 import { tradeFormPreview } from '@/lib/trade-form-preview'
 import { getTradePlanFx } from '@/app/actions/portfolios'
-import { useEffect, useMemo, useState, useRef } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { PlanFxSnapshot } from '@/lib/fx-reference'
 import { useRouter } from 'next/navigation'
 import { Input } from '@/components/ui/input'
@@ -55,7 +55,6 @@ import { getTradeFormInstrumentFor } from '@/app/actions/stocks'
 import { contractTradeFelder } from '@/lib/contract-trade'
 import type { ContractSpec } from '@/lib/contract-specs'
 import { currencySymbol, formatMoney } from '@/lib/format'
-import { parseFxRates } from '@/lib/margin'
 import { resolveMoneyCurrency } from '@/lib/money-currency'
 import {
   DEFAULT_TRADE_KIND,
@@ -211,23 +210,22 @@ export function TradeForm({
   const [fxError, setFxError] = useState<string | null>(null)
   const [fxBusy, setFxBusy] = useState(false)
   const [fxRetry, setFxRetry] = useState(0)
-  const fxRequest = useRef(0)
   const fxQuote = instrumentCurrency?.ticker === form.ticker.trim().toUpperCase() && instrumentCurrency.market === form.market
     ? instrumentCurrency.currency ?? form.quoteCurrency : form.quoteCurrency
   useEffect(() => {
-    const request = ++fxRequest.current
+    let active = true
     setFxSnapshot(null); setFxError(null)
     setPlanContext(previous => ({ ...previous, riskConfirmed: false }))
     if (portfolioId == null || !/^[A-Z]{3}$/.test(fxQuote)) { setFxBusy(false); return }
     setFxBusy(true)
     getTradePlanFx(portfolioId, fxQuote).then(result => {
-      if (request !== fxRequest.current) return
+      if (!active) return
       if (result.ok) setFxSnapshot(result.snapshot)
       else setFxError(result.error)
     }).catch(err => {
-      if (request === fxRequest.current) setFxError(err instanceof Error ? err.message : 'Wechselkurs konnte nicht geladen werden.')
-    }).finally(() => { if (request === fxRequest.current) setFxBusy(false) })
-    return () => { fxRequest.current++ }
+      if (active) setFxError(err instanceof Error ? err.message : 'Wechselkurs konnte nicht geladen werden.')
+    }).finally(() => { if (active) setFxBusy(false) })
+    return () => { active = false }
   }, [portfolioId, fxQuote, fxRetry])
   const reloadFx = () => { setFxSnapshot(null); setFxRetry(value => value + 1) }
   // Revalidate age on every render, including after a long pause or a new input.
@@ -333,15 +331,16 @@ export function TradeForm({
   // Die Schwelle selbst (`maxRiskPct`) bleibt kontoweit: „höchstens 2 % pro
   // Trade" ist eine Regel über das eigene Verhalten, keine Eigenschaft eines
   // Kontos — und sie soll in der Übung genauso gelten.
+  const stopLoss = money?.sl?.grossLoss
   const risk = useMemo(() => {
     if (!Number.isFinite(startCapital) || !startCapital) return null
     const riskEur = kontrakt && conversion.value
       ? kontrakt.risiko * conversion.value.quoteToAccountRate
-      : money?.sl ? Math.abs(money.sl.grossLoss) : null
+      : stopLoss != null ? Math.abs(stopLoss) : null
     if (riskEur === null) return null
     const pct = (riskEur / startCapital) * 100
     return { riskEur, pct, over: pct > maxRiskPct }
-  }, [money, kontrakt, conversion, startCapital, maxRiskPct])
+  }, [stopLoss, kontrakt, conversion, startCapital, maxRiskPct])
 
   // Schritt 1: Pflichtfelder prüfen. Auf dem vollen Weg öffnet das den
   // Fragen-Dialog; der schnelle Trade legt direkt an — genau das ist sein Zweck.

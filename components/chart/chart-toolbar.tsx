@@ -259,7 +259,7 @@ export function ChartToolbar({
   onKeepToolChange: (v: boolean) => void
 }) {
   // Zuletzt genutztes Tool je Gruppe (bestimmt das Icon des Gruppen-Knopfs).
-  const [groupChoice, setGroupChoice] = useState<Record<string, DrawTool>>({})
+
   // Flyout liegt `fixed` (der Toolbar-Container scrollt/clippt sonst das Menü).
   const [openGroup, setOpenGroup] = useState<{ name: string; top: number; left: number } | null>(
     null,
@@ -318,8 +318,7 @@ export function ChartToolbar({
 
   const offen = openGroup != null
 
-  const selectTool = (groupName: string, t: DrawTool) => {
-    setGroupChoice((p) => ({ ...p, [groupName]: t }))
+  const selectTool = (t: DrawTool) => {
     setOpenGroup(null)
     onToolChange(t)
   }
@@ -519,7 +518,7 @@ export function ChartToolbar({
                     size="sm"
                     variant={tool === t.id ? 'secondary' : 'ghost'}
                     className="h-8 min-w-0 flex-1 justify-start gap-2 px-2 font-mono text-[11px]"
-                    onClick={() => selectTool(g.name, t.id)}
+                    onClick={() => selectTool(t.id)}
                   >
                     <span className="flex w-5 shrink-0 justify-center">{t.icon}</span>
                     <span className="truncate">{t.label}</span>

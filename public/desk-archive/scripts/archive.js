@@ -1,4 +1,4 @@
-﻿'use strict'
+'use strict'
 const $=s=>document.querySelector(s)
 const {docs,labels,icon,colors,go}=parent.archiveModel()
 const byId=new Map(docs.map(d=>[d.id,d]))
@@ -6,7 +6,7 @@ const reader=$('#reader'),scrollBox=$('#scroll'),query=$('#query'),cards=$('#car
 const viewer=parent.installViewer(document,reader)
 window.deskSide=hide=>document.body.classList.toggle('closed',hide)
 window.deskTheme=key=>document.documentElement.style.setProperty('--a',colors[key][1])
-deskSide(parent.closedSide());deskTheme(parent.activeTheme())
+window.deskSide(parent.closedSide());window.deskTheme(parent.activeTheme())
 const slides=[...document.querySelectorAll('header img')]
 let scene=Math.floor(Math.random()*2),timer,paused=parent.sessionData.pause[7]??matchMedia('(prefers-reduced-motion: reduce)').matches
 function show(i){
@@ -55,7 +55,7 @@ document.addEventListener('keydown',e=>{
  e.preventDefault()
  if(tabs.includes(e.target)){
   const b=tabs[(tab+(e.key==='ArrowRight'?1:-1)+3)%3];b.click();b.focus()
- }else deskArrow(e.key)
+ }else window.deskArrow(e.key)
 })
 function highlight(node,text,q){
  const start=q?text.toLowerCase().indexOf(q):-1
@@ -75,11 +75,15 @@ function card(d,q){
  if(d.links.length)foot.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24" aria-label="Verknüpft"><path d="M10 14 14 10M9 10l5-5a4 4 0 0 1 6 6l-4 4M15 14l-5 5a4 4 0 0 1-6-6l4-4"/></svg>')
  b.append(emblem,title,meta,excerpt,foot);return b
 }
-function render(reset=false){
+function render(reset=false,target=null){
  if(reset)limit=24
  const q=query.value.trim().toLowerCase()
  const hits=docs.filter(d=>d.search.includes(q)&&(!from.value||d.date>=from.value)&&(!until.value||d.date<=until.value)&&(!imageOnly.checked||d.image)&&(!linked.checked||d.links.length))
  const list=hits.filter(d=>d.kind===tab)
+ if(target){
+  const index=list.indexOf(target)
+  if(index>=0)limit=24*(1+Math.floor(index/24))
+ }
  tabs.forEach((b,i)=>{
   b.replaceChildren(labels[i],el('span',hits.filter(d=>d.kind===i).length))
   b.setAttribute('aria-selected',tab===i);b.tabIndex=i===tab?0:-1
@@ -115,7 +119,7 @@ function openDoc(d,previous){
  $('#source').textContent='Zum Original ↗'
  $('#source').onclick=()=>go([4,5,3][d.kind],{key:d.original})
  const rel=$('#relations');rel.replaceChildren()
- const direct=d.links.map(id=>byId.get(id))
+ const direct=d.links.map(id=>byId.get(id)).filter(Boolean)
  const same=d.symbol?docs.filter(x=>x.symbol===d.symbol&&x!==d&&!d.links.includes(x.id)):[]
  function row(x){
   const b=button('',()=>openDoc(x),'related')
@@ -136,8 +140,7 @@ reader.onclose=()=>{stack=[];dispose();show(scene)}
 window.deskTarget=({key,q})=>{
  const d=byId.get(key);if(!d)return
  tab=d.kind;query.value=q||''
- render(true)
- while(!cards.querySelector('[data-id="'+CSS.escape(key)+'"]')&& !$('#more').hidden){limit+=24;render()}
+ render(true,d)
  const b=cards.querySelector('[data-id="'+CSS.escape(key)+'"]')
  b?.scrollIntoView({block:'center'});b?.focus({preventScroll:true});openDoc(d)
 }

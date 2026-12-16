@@ -44,7 +44,6 @@ import { MarketMaintenanceClient } from './market-client.mjs'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createRequire } from 'node:module'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..')
@@ -54,8 +53,6 @@ if (!process.env.DATABASE_URL) {
     if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '')
   }
 }
-const require = createRequire(join(root, 'package.json'))
-const { Client } = require('pg')
 
 // SPIEGEL von `RETENTION` in `lib/market-data/types.ts`. Ein Skript in reinem
 // Node kann die TS-Quelle nicht importieren; wer dort eine Zahl aendert, aendert

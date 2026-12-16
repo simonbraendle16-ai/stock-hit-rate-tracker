@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 // Synthetic local QA only. No environment file or production endpoint is read.
 import {createRequire} from 'node:module';
-import {join,resolve} from 'node:path';
+import {join} from 'node:path';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const pg=createRequire("C:/Users/sabin/Documents/Agentic Coding/Apps/stock-hit-rate-tracker/package.json")('pg');
@@ -14,9 +14,8 @@ const browser=await chromium.launch({channel:'msedge',headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:1050}});page.setDefaultTimeout(30000);
 await page.context().route('**/*',route=>new URL(route.request().url()).origin===root?route.continue():route.abort());
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
-let clicks=0;
 const runTag=" "+Date.now();
-const select=async(label,value,scope=page)=>{clicks+=2;await scope.getByRole('combobox',{name:label,exact:true}).click();await page.getByRole('option',{name:value,exact:typeof value==='string'}).click();};
+const select=async(label,value,scope=page)=>{await scope.getByRole('combobox',{name:label,exact:true}).click();await page.getByRole('option',{name:value,exact:typeof value==='string'}).click();};
 const dialog=()=>page.getByRole('dialog');
 const read=async(note)=>(await db.query('SELECT * FROM fibonacci_observation WHERE note=$1',[note])).rows;
 const saveWait=async(note)=>{for(let i=0;i<100;i++){const rows=await read(note);if(rows.length)return rows[0];await new Promise(r=>setTimeout(r,100));}throw Error('No synthetic DB readback for '+note);};
@@ -44,7 +43,7 @@ try {
  await dialog().getByLabel('Historischer Beginn',{exact:true}).fill('03.2024');await dialog().getByLabel('Historisches Ende',{exact:true}).fill('21.03.2024');
  await select('Dauerklasse','3–7 Tage',dialog().getByRole('group',{name:'Wellendauer',exact:true}));
  await note(('QA fast entry first'+runTag));
- const firstSelectionClicks=clicks;
+
  for(const width of [1440,1024,768,390]){
   await page.setViewportSize({width,height:1050});
   const size=await dialog().evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));assert.ok(size.scroll<=size.client+1,JSON.stringify({width,...size}));

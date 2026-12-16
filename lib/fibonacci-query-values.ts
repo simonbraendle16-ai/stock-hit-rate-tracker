@@ -4,7 +4,7 @@ import { WAVE_VARIANTS, waveVariant, waveVariantError } from "./fibonacci-wave-v
 import { STRUCTURES } from "./fibonacci-catalogue";
 import { LEVEL_MEANINGS, levelSearchError } from "./fibonacci-level-search";
 import type { SearchResolutions } from "./fibonacci-search";
-import type { ResearchOrder, ResearchSelection } from "./fibonacci-workspace";
+import { ResearchOrder } from "./fibonacci-workspace";
 export class ResearchQueryError extends Error {}
 export type ResearchQuery = ReturnType<typeof readResearchQuery>;
 import { FIB_DEGREES, FIB_TIMEFRAMES, type FibFilters } from "@/lib/fibonacci";

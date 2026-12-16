@@ -20,7 +20,7 @@ import {
   PortfolioHitRateChart,
   PortfolioProfitChart,
 } from '@/components/portfolio-comparison-charts'
-import { PaperBadge, PaperNotice } from '@/components/paper-badge'
+import { PaperNotice } from '@/components/paper-badge'
 import { PortfolioSwitcher } from '@/components/portfolio-switcher'
 import { getScopeContext } from '@/app/actions/portfolios'
 import { EquityChart } from '@/components/equity-chart'

@@ -9,7 +9,7 @@
 // OHNE Events verhält sich exakt wie bisher (Row-basiert in trade-stats.ts) —
 // darum bleibt der Altbestand unberührt.
 
-import type { trade, tradeEvent } from '@/lib/db/schema'
+import { tradeEvent } from '@/lib/db/schema'
 import { directionalDiff, parseViolations } from '@/lib/trade-stats'
 import { frozenFxRate, settledFxRate } from './money-currency'
 import { receiptFromPayload } from './settlement-receipt'

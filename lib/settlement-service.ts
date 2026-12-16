@@ -42,7 +42,7 @@ export async function saveSettlementReceipt(tx: Tx, userId: string, eventId: num
   if (current && (!correctionReason?.trim() || correctionReason.length > 2000)) throw new ApiError(422, 'Belegkorrektur benötigt eine Begründung.')
   const [saved] = await tx.insert(tradeSettlementReceipt).values({ userId, tradeId: t.id,
     eventId, version: version + 1, receipt, correctionReason: current ? correctionReason!.trim() : null }).returning()
-  let payload: Record<string, unknown> = {}
+  let payload: Record<string, unknown>
   try {
     const parsed = JSON.parse(event.payload ?? '{}')
     payload = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : { priorPayload: event.payload }

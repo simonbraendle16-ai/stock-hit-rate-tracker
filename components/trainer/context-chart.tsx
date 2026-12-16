@@ -5,12 +5,7 @@ import { ChevronDown, Layers } from 'lucide-react'
 import { PriceChart } from '@/components/chart/price-chart'
 import type { Drawing } from '@/app/actions/drawings'
 import type { Candle } from '@/lib/market-data/types'
-import {
-  MAX_KONTEXT_EBENEN,
-  ebenenUeber,
-  kontextEbenen,
-  type ChartTimeframe,
-} from '@/lib/chart-timeframes'
+import { ebenenUeber, kontextEbenen, type ChartTimeframe } from '@/lib/chart-timeframes'
 import { setContextTimeframes } from '@/app/actions/training'
 import { toast } from 'sonner'
 

@@ -3,7 +3,7 @@ import {Client,Pool} from 'pg'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {marketLocation,MARKET_POOL_OPTIONS} from './location.mjs'
 const provider=vi.hoisted(()=>vi.fn())
-vi.mock('./index',async original=>({...await original<any>(),resolveProvider:()=>({getCandles:provider}),providerByName:()=>({getCandles:provider})}))
+vi.mock('./index',async original=>({...await original<typeof import('./index')>(),resolveProvider:()=>({getCandles:provider}),providerByName:()=>({getCandles:provider})}))
 const base='postgresql://phase3_admin:Synthetic-Phase3-Only-2026%21@127.0.0.1:5583/'
 describe('versioned market location contract',()=>{
  it('rejects incomplete, unknown, collocated and client-influenced mappings without exposing secrets',()=>{
@@ -14,25 +14,25 @@ describe('versioned market location contract',()=>{
    expect(()=>marketLocation(env)).toThrow()
   expect(marketLocation({MARKET_DATA_ROUTING_VERSION:'1',MARKET_DATA_LOCATION:'B',DATABASE_URL:base+'phase3_core',MARKET_DATABASE_URL:base+'phase3_market'})).toMatchObject({location:'B',version:'1'})
   const invalid={MARKET_DATA_ROUTING_VERSION:'1',MARKET_DATA_LOCATION:'B',DATABASE_URL:base+'phase3_core',MARKET_DATABASE_URL:'postgres://synthetic-secret@['}
-  try{marketLocation(invalid);throw Error('expected rejection')}catch(e){expect(String(e)).not.toContain('synthetic-secret');expect((e as any).input).toBeUndefined()}
+  try{marketLocation(invalid);throw Error('expected rejection')}catch(e){expect(String(e)).not.toContain('synthetic-secret');expect(e).not.toHaveProperty('input')}
   expect(()=>marketLocation({MARKET_DATA_ROUTING_VERSION:'1',MARKET_DATA_LOCATION:'B',DATABASE_URL:'postgres://user@localhost/postgres',MARKET_DATABASE_URL:'postgres://other@127.0.0.1:5432/postgres'})).toThrow('getrennt')
   expect(MARKET_POOL_OPTIONS).toMatchObject({max:3,connectionTimeoutMillis:2000,statement_timeout:4000})
  })
 })
 describe.runIf(process.env.PHASE3_ISOLATED_POSTGRES==='1')('real local PostgreSQL: independent pools, failures, budgets and consumers',()=>{
  let admin:Client,core:Client,market:Client,database:typeof import('./database'),personal:typeof import('../db'),store:typeof import('./candle-store')
- const checks:any[]=[];const reads:{query:string,rows:number,bytes:number}[]=[];let querySpy:any
+ const checks:Record<string,unknown>[]=[];const reads:{query:string,rows:number,bytes:number}[]=[];let querySpy:{mockRestore():void}|undefined
  beforeAll(async()=>{
   vi.stubEnv('DATABASE_URL',base+'phase3_core');vi.stubEnv('MARKET_DATABASE_URL',base+'phase3_market');vi.stubEnv('MARKET_DATA_ROUTING_VERSION','1');vi.stubEnv('MARKET_DATA_LOCATION','B')
   admin=new Client({connectionString:base+'postgres'});core=new Client({connectionString:base+'phase3_core'});market=new Client({connectionString:base+'phase3_market'})
   await admin.connect();await core.connect();await market.connect()
   await market.query('UPDATE candle_series SET "fetchedAt"=now()')
   const original=Pool.prototype.query
-  querySpy=vi.spyOn(Pool.prototype,'query').mockImplementation(function(this:Pool,...args:any[]){
-    const result=(original as any).apply(this,args)
-    if(result?.then)return result.then((r:any)=>{if(r?.rows)reads.push({query:typeof args[0]==='string'?args[0]:args[0]?.text??'',rows:r.rows.length,bytes:Buffer.byteLength(JSON.stringify(r.rows))});return r})
+  querySpy=vi.spyOn(Pool.prototype,'query').mockImplementation(function(this:Pool,...args:[string|{text?:string},...unknown[]]){
+    const result=Reflect.apply(original,this,args)
+    if(result?.then)return result.then((r:{rows:unknown[]})=>{if(r?.rows)reads.push({query:typeof args[0]==='string'?args[0]:args[0]?.text??'',rows:r.rows.length,bytes:Buffer.byteLength(JSON.stringify(r.rows))});return r})
     return result
-  } as any)
+  } as typeof Pool.prototype.query)
   database=await import('./database');personal=await import('../db');store=await import('./candle-store')
   provider.mockResolvedValue([{time:1700363600,open:100,high:104,low:98,close:102,volume:10}])
  },120000)

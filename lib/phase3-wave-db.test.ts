@@ -18,7 +18,7 @@ vi.mock('@/lib/market-data/cached', () => ({ getCachedCandles: marketCalls.candl
 vi.mock('@/lib/market-data/sync', () => ({ refreshQuotesIfStale: marketCalls.quotes, runSymbolSync: marketCalls.quotes }));
 import {saveFibonacci} from "@/app/actions/fibonacci";
 import {collectionPage,collectionDetail,collectionChoices} from "@/app/actions/collection";
-const state = vi.hoisted(() => ({ database: null as any, market: null as any, marketDown: false }));
+const state = vi.hoisted(() => ({ database: null as import('drizzle-orm/pglite').PgliteDatabase<typeof schema> | null, market: null as import('drizzle-orm/pglite').PgliteDatabase | null, marketDown: false }));
 vi.mock("@/lib/db", () => ({
   get db() {
     return state.database;
@@ -85,7 +85,7 @@ it('persists independent subdivision with retry, filters, full-population metric
   const detail=await (await detailGET(request('/'+id),ctx)).json();
   expect(detail.evidence.subdivision).toBe('five_part');
   const revisions=await (await revisionGET(request('/'+id+'/revisions'),ctx)).json();
-  expect(revisions.items.some((r:any)=>r.snapshot.evidence.subdivision==='three_part')).toBe(true);
+  expect(revisions.items.some((r:{snapshot:{evidence:{subdivision:unknown}}})=>r.snapshot.evidence.subdivision==='three_part')).toBe(true);
   expect((await (await GET(request('?format=csv&subdivision=five_part'))).text())).toContain('five_part');
   expect((await detailGET(request('/'+id,tokens.other),ctx)).status).toBe(404);
   expect((await GET(request('?subdivision=invalid'))).status).toBe(400);
@@ -113,7 +113,7 @@ it('persists wave variants, filters and exports them, preserves old-client edits
   expect((await PATCH(request('/'+id,tokens.owner,'PATCH',corrected,{'X-Expected-Version':'2'}),ctx)).status).toBe(200);
   expect((await getFib('owner',id)).evidence?.waveVariant).toBe('c_truncated');
   const revisions=await (await revisionGET(request('/'+id+'/revisions'),ctx)).json();
-  expect(revisions.items.some((r:any)=>r.snapshot.evidence.waveVariant==='b_overshooting')).toBe(true);
+  expect(revisions.items.some((r:{snapshot:{evidence:{waveVariant:unknown}}})=>r.snapshot.evidence.waveVariant==='b_overshooting')).toBe(true);
   expect((await PATCH(request('/'+id,tokens.owner,'PATCH',{...corrected,evidence:{...input.evidence,waveVariant:null}},{'X-Expected-Version':'3'}),ctx)).status).toBe(200);
   expect((await getFib('owner',id)).evidence?.waveVariant).toBeNull();
 });
@@ -143,7 +143,7 @@ it('separately persists defined pivot and residence duration with retry, correct
   expect((await PATCH(request('/'+id,tokens.owner,'PATCH',{...patch,evidence:null},{'X-Expected-Version':'3'}),ctx)).status).toBe(422);
   expect((await detailGET(request('/'+id,tokens.other),ctx)).status).toBe(404);
   const revisions=await (await revisionGET(request('/'+id+'/revisions'),ctx)).json();
-  expect(revisions.items.map((r:any)=>r.snapshot.evidence.targetZoneReversal.value)).toEqual(expect.arrayContaining([6,8]));
+  expect(revisions.items.map((r:{snapshot:{evidence:{targetZoneReversal:{value:unknown}}}})=>r.snapshot.evidence.targetZoneReversal.value)).toEqual(expect.arrayContaining([6,8]));
   const csv=await (await GET(request('?format=csv'))).text();expect(csv).toContain('""targetZoneReversal""');expect(csv).toContain('""targetZoneResidence""');
   const cleared={...patch,evidence:{...patch.evidence,targetZoneReversal:null,durations:{reversal:null}}};
   expect((await PATCH(request('/'+id,tokens.owner,'PATCH',cleared,{'X-Expected-Version':'3'}),ctx)).status).toBe(200);
@@ -195,7 +195,7 @@ it('T7 protects both duration representations through retry, correction, legacy 
   expect((await PATCH(request('/'+id,tokens.owner,'PATCH',corrected,{'X-Expected-Version':'2'}),ctx)).status).toBe(200);
   expect((await (await detailGET(request('/'+id),ctx)).json()).evidence.targetZoneResidence.value).toBe(9);
   const revisions=await (await revisionGET(request('/'+id+'/revisions'),ctx)).json();
-  expect(revisions.items.map((r:any)=>r.snapshot.evidence.targetZoneResidence.value)).toEqual(expect.arrayContaining([8,9]));
+  expect(revisions.items.map((r:{snapshot:{evidence:{targetZoneResidence:{value:unknown}}}})=>r.snapshot.evidence.targetZoneResidence.value)).toEqual(expect.arrayContaining([8,9]));
   expect((await detailGET(request('/'+id,tokens.other),ctx)).status).toBe(404);
 });
 
@@ -255,7 +255,7 @@ it("roundtrips a categorical C target miss without note or expansion basis and p
   expect(first).toMatchObject({version:1,percent:null,note:"",measurementBasis:null,evidence:body.evidence});
   const list=await (await GET(request("?measurementKind=expansion&wave=C&timeframe=1d&degree=Minor"))).json();
   expect(list.stats.categorical.targets[0]).toMatchObject({n:1,miss:[id],hit:[]});
-  expect(list.stats.categorical.levels.find((v:any)=>v.level===100).reached).toEqual([id]);
+  expect(list.stats.categorical.levels.find((v:{level:number})=>v.level===100).reached).toEqual([id]);
   const oldClient={...body,evidence:{provenance:"Synthetic old-client edit",waveDirection:"short"}};
   expect((await PATCH(request("/"+id,tokens.owner,"PATCH",oldClient,{"X-Expected-Version":"1"}),ctx)).status).toBe(200);
   const reread=await getFib("owner",id);
@@ -272,7 +272,7 @@ it("requires direction and timeframe for new API observations and permits incomp
   const id=crypto.randomUUID();
   await pg.query('INSERT INTO fibonacci_observation(id,"contextId","userId","stockId",wave,degree,timeframe,"observedOn",status,note,evidence) VALUES ($1,$1,\'owner\',1,\'B\',\'unbekannt\',\'unbekannt\',\'2026-01-01\',\'abgeschlossen\',\'\',\'{}\')',[id]);
   const old=await getFib("owner",id);
-  const {userId:_,createdAt:__,updatedAt:___,version:____,id:_____,...body}=old as any;
+  const {createdAt:__,updatedAt:___,version:____,id:_____,...body}=old!;
   const corrected=await saveFib("owner",id,{...body,note:"Synthetic legacy correction"},1);
   expect(corrected).toMatchObject({timeframe:"unbekannt",version:2});
 });
@@ -286,7 +286,7 @@ it("preserves independent duration classes and historical zone snapshots through
   await saveFib("owner",id,older,1);
   const saved=await getFib("owner",id);expect(saved.evidence.durations?.residence).toEqual(residence);
   const stats=(await (await GET(request("?measurementKind=retracement"))).json()).stats;
-  expect(stats.categorical.durations.groups.find((g:any)=>g.type==="residence").zone).toEqual([100,138.2]);
+  expect(stats.categorical.durations.groups.find((g:{type:string})=>g.type==="residence").zone).toEqual([100,138.2]);
 });
 
 it("applies the optional-note migration twice without changing any observation or revision",async()=>{
@@ -398,7 +398,7 @@ it("roundtrips residence through HTTP, retry, revision and an older nested evide
  expect((await PATCH(request("/"+id,tokens.owner,"PATCH",body,{"X-Expected-Version":"1"}),ctx)).status).toBe(409);
  const revisions=await (await revisionGET(request("/"+id+"/revisions"),ctx)).json();
  expect(revisions.items).toHaveLength(2);
- expect(revisions.items.every((r:any)=>r.snapshot.evidence.targetZoneResidence.upperInclusive === false)).toBe(true);
+ expect(revisions.items.every((r:{snapshot:{evidence:{targetZoneResidence:{upperInclusive:unknown}}}})=>r.snapshot.evidence.targetZoneResidence.upperInclusive === false)).toBe(true);
  const listed=await (await GET(request("?stockId=1&measurementKind=retracement"))).json();
  expect(listed.stats.coverage.targetZoneResidence.included[0].id).toBe(id);
  expect(listed.stats.coverage.residenceComparisons.groups).toEqual([]);
@@ -842,7 +842,7 @@ it("T3 roundtrips historical precision, parents, revisions, pagination and time 
  const url="?from=2000&to=2010&observationId="+root+"&waveScope=descendants&limit=1";
  const data=await (await GET(request(url))).json();
  expect(data.total).toBe(3);expect(data.items).toHaveLength(1);expect(data.timeSelection.groups.certain).toHaveLength(3);
- expect(data.hierarchyGroups.map((g:any)=>g.n)).toEqual([1,2]);
+ expect(data.hierarchyGroups.map((g:{n:number})=>g.n)).toEqual([1,2]);
  expect(data.stats.n).toBe(3);
  const second=await (await GET(request(url+"&offset=1"))).json();
  expect(second.stats).toEqual(data.stats);expect(second.items[0].id).not.toBe(data.items[0].id);
@@ -851,7 +851,7 @@ it("T3 roundtrips historical precision, parents, revisions, pagination and time 
  await saveFib("owner",child1,oldClient,1);
  expect((await getFib("owner",child1)).evidence).toMatchObject({historicalTime,parentId:root});
  const revisions=await (await revisionGET(request("/"+child1+"/revisions"),{params:Promise.resolve({id:child1})})).json();
- expect(revisions.items).toHaveLength(2);expect(revisions.items.every((r:any)=>r.snapshot.evidence.parentId===root)).toBe(true);
+ expect(revisions.items).toHaveLength(2);expect(revisions.items.every((r:{snapshot:{evidence:{parentId:unknown}}})=>r.snapshot.evidence.parentId===root)).toBe(true);
  expect((await (await GET(request("?from=2020&to=2025"))).json()).total).toBe(0);
  expect((await (await GET(request("?from=2026&timeBasis=recorded"))).json()).total).toBe(3);
  expect((await (await GET(request("?from=2008-03&to=2008-04&timeMatch=possible"))).json()).total).toBe(3);
@@ -960,7 +960,7 @@ it('Phase 3 saves and corrects personal waves during B outage, with trade/parent
   await saveFib('owner',child,{...input,wave:'A',tradeId:10,evidence:{...input.evidence,parentId:parent}})
   await saveFib('owner',child,{...input,wave:'A',tradeId:10,note:'Synthetic B-outage correction',evidence:{...input.evidence,parentId:parent}},1)
   expect(await getFib('owner',child)).toMatchObject({version:2,tradeId:10,evidence:{parentId:parent}})
-  expect((await pg.query<any>('SELECT count(*)::int n FROM fibonacci_revision WHERE "observationId"=$1',[child])).rows[0].n).toBeGreaterThan(0)
+  expect((await pg.query<{n:number}>('SELECT count(*)::int n FROM fibonacci_revision WHERE "observationId"=$1',[child])).rows[0].n).toBeGreaterThan(0)
  }finally{state.marketDown=false}
 })
 it('Phase 3 reads historical evidence from B and saves a private immutable snapshot in A; missing B never fabricates evidence',async()=>{
@@ -969,12 +969,12 @@ it('Phase 3 reads historical evidence from B and saves a private immutable snaps
  const id=crypto.randomUUID(),meta={stockId:1,interval:'1h',timezone:'UTC',currency:'USD',source:'Synthetic B historical proof'}
  const saved=await snapshotStoredHistory('owner',id,meta,1700000000,1700020000)
  expect(saved.candles).toHaveLength(4)
- expect((await pg.query<any>('SELECT count(*)::int n FROM fibonacci_history WHERE id=$1',[saved.id])).rows[0].n).toBe(1)
+ expect((await pg.query<{n:number}>('SELECT count(*)::int n FROM fibonacci_history WHERE id=$1',[saved.id])).rows[0].n).toBe(1)
  state.marketDown=true
  await expect(snapshotStoredHistory('owner',crypto.randomUUID(),meta,1700000000,1700020000)).rejects.toThrow('unavailable')
  expect((await getHistory('owner',saved.id)).candles).toHaveLength(4)
  state.marketDown=false
- const core=state.database;state.database=new Proxy({}, {get(){throw Error('Synthetic core unavailable')}})
+ const core=state.database;state.database=new Proxy(core!, {get(){throw Error('Synthetic core unavailable')}})
  try {expect(await readStoredCandles('TEST','1h',{limit:2})).toHaveLength(2)}finally{state.database=core}
- expect((await marketPg.query<any>("SELECT tablename FROM pg_tables WHERE schemaname='public'")).rows.map(r=>r.tablename).sort()).toEqual(['candle_cache','candle_collect_run','candle_series'])
+ expect((await marketPg.query<{tablename:string}>("SELECT tablename FROM pg_tables WHERE schemaname='public'")).rows.map(r=>r.tablename).sort()).toEqual(['candle_cache','candle_collect_run','candle_series'])
 })

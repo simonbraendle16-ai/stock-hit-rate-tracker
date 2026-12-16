@@ -152,10 +152,10 @@ palette.forEach(b=>b.onclick=()=>color(b));color(palette.find(b=>b.dataset.color
 
 const scenes=['HMS Prince of Wales','Bismarck','Yamato','USS Lexington']
 let at=0,timer,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+const loadHeader=parent.createHeaderLoader(document,scenes)
 function show(i){
  at=(i+scenes.length)%scenes.length
- all('header img').forEach((el,k)=>el.classList.toggle('shown',at===k))
- $('#caption').innerHTML='<small>MOTIV '+(at+1)+' / '+scenes.length+'</small>'+scenes[at]
+ loadHeader(at).then(visible=>{if(visible!==undefined)at=visible})
  const b=$('#pause')
  b.textContent=paused?'▶':'Ⅱ'
  b.title=paused?'Bildwechsel fortsetzen':'Bildwechsel pausieren'
@@ -167,7 +167,7 @@ $('#next').onclick=()=>show(at+1)
 $('#prev').onclick=()=>show(at-1)
 $('#pause').onclick=()=>{paused=!paused;show(at)}
 document.addEventListener('visibilitychange',()=>show(at))
-const firstPhoto=Math.floor(Math.random()*4);const photoList=document.querySelectorAll("img[data-later]");photoList[firstPhoto].src=photoList[firstPhoto].dataset.later;delete photoList[firstPhoto].dataset.later;show(firstPhoto);
+show(Math.floor(Math.random()*scenes.length))
 
 let variant='B';const dlg=$('dialog'), form=$('form'), list=$('#list')
 const {trades,accounts}=parent.sessionData
@@ -257,13 +257,6 @@ if(pauseButton){
  const pauses=parent.sessionData.pause,id=document.body.dataset.page; if(pauses[id]!=null&&pauses[id]!==paused)pauseButton.click(); const freeze=()=>{pauses[id]=paused;document.body.classList.toggle('freeze',paused)}
  pauseButton.addEventListener('click',freeze);freeze()
 }
-window.addEventListener('load',()=>{
- const pending=[...document.querySelectorAll('img[data-later]')]
- const fetchNext=()=>{const image=pending.shift();if(!image)return;image.src=image.dataset.later;image.decode().catch(()=>{}).finally(()=>setTimeout(fetchNext,50))}
- setTimeout(fetchNext,80)
-})
-
-
 document.querySelectorAll('a[href]').forEach(a=>{if(!a.getAttribute('href').startsWith('#'))a.removeAttribute('href')})
 document.querySelectorAll('input,textarea,select').forEach(el=>el.autocomplete='off')
 

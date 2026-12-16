@@ -17,10 +17,10 @@ const icons=[
 function icon(i){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'}
 const themes={mint:['Türkis','#36ffe5'],blue:['Eisblau','#65cdff'],purple:['Violett','#bd98ff']}
 function pref(key,value){try{if(value===undefined)return localStorage.getItem('desk.'+key);localStorage.setItem('desk.'+key,value)}catch{}}
-let theme=Object.hasOwn(themes,pref('theme'))?pref('theme'):'mint',account='all',frame,index=-1,version=0
+let theme=Object.hasOwn(themes,pref('theme'))?pref('theme'):'mint',account='all',frame,index=-1
 const narrow=matchMedia('(max-width:1050px)'),panel=$('#panel'),content=$('#content')
 const session={pause:{}}
-const closed=()=>document.body.classList.contains('closed')
+const isSidebarClosed=()=>document.body.classList.contains('closed')
 function side(hide){
  document.body.classList.toggle('closed',hide)
  $('#rail').inert=hide
@@ -31,7 +31,7 @@ function side(hide){
 function updateSide(){side(narrow.matches||pref('closed')==='true')}
 narrow.onchange=updateSide
 ;['toggle','search','depot','settings','profile'].forEach((id,k)=>$('#'+id).insertAdjacentHTML('afterbegin',icon(8+k)))
-$('#toggle').onclick=()=>{side(!closed());if(!narrow.matches)pref('closed',closed())}
+$('#toggle').onclick=()=>{side(!isSidebarClosed());if(!narrow.matches)pref('closed',isSidebarClosed())}
 window.activePage=()=>frame?.contentWindow
 
 function nav(){
@@ -61,8 +61,8 @@ $('#settings').onclick=()=>{
 
 function applyTheme(){document.documentElement.style.setProperty('--a',themes[theme][1]);frame?.contentWindow?.deskTheme?.(theme)}
 const routes=["/","/daily-sheet","/watchlist","/trades","/analysis","/journal","/tracking","/archiv"]
-﻿index=Number(document.currentScript.dataset.page)
-window.closedSide=()=>closed()||narrow.matches
+index=Number(document.currentScript.dataset.page)
+window.closedSide=()=>isSidebarClosed()||narrow.matches
 window.activeTheme=()=>theme
 window.sessionData=session
 window.bookIcon=icon(5)
@@ -86,27 +86,63 @@ $('#search').onclick=()=>{
 }
 updateSide();applyTheme();nav()
 const wait=setTimeout(()=>{$('#loader').hidden=false},320)
+// Both header galleries keep the last decoded image visible during navigation.
+window.createHeaderLoader=(doc,scenes)=>{
+ const pictures=Array.from(doc.querySelectorAll('header img[data-later]'))
+ let sequence=0
+ return async index=>{
+  const request=++sequence
+  for(let offset=0;offset<pictures.length;offset++){
+   const current=(index+offset)%pictures.length
+   const image=pictures[current]
+   if(!image.hasAttribute('src'))image.src=image.dataset.later
+   try{await image.decode()}catch{
+    if(request!==sequence)return
+    image.removeAttribute('src')
+    continue
+   }
+   if(request!==sequence)return
+   pictures.forEach((el,k)=>el.classList.toggle('shown',current===k))
+   const label=doc.createElement('small')
+   label.textContent='MOTIV '+(current+1)+' / '+scenes.length
+   doc.querySelector('#caption').replaceChildren(label,scenes[current])
+   return current
+  }
+  doc.querySelector('#caption').textContent='Bild nicht verfügbar'
+ }
+}
 async function load(){
- const response=await fetch(index+'-content.html')
- if(!response.ok)throw Error()
- const html=await response.text()
+ const endpoint={2:'/desk-data/watch',3:'/desk-data/trades',4:'/desk-data/waves'+location.search,6:'/desk-data/summary'}[index]
+ const quotes=index===2?fetch('/api/sparklines?closes=1',{signal:AbortSignal.timeout(12000)})
+  .then(r=>r.ok?r.json():null).catch(()=>null):null
+ async function read(url,as){
+  const res=await fetch(url)
+  if(!res.ok)throw Error()
+  return res[as]()
+ }
+ const [html,model]=await Promise.all([read(index+'-content.html','text'),endpoint&&read(endpoint,'json')])
  if(index===2){
-  const [stocks,quotes]=await Promise.all([fetch('/desk-data/watch'),fetch('/api/sparklines?closes=1').catch(()=>null)])
-  if(!stocks.ok)throw Error()
-  const {sparks={}}=quotes?.ok?await quotes.json().catch(()=>({})):{}
-  const groups=new Map()
-  for(const s of await stocks.json()){
+  session.watchPending=true
+  function groupRows(sparks){
+   const groups=new Map()
+   for(const s of model){
    if(!groups.has(s.section))groups.set(s.section,[])
    const q=sparks[s.id],ok=q?.status==='ok'
    const info=ok?[s.market,q.approximate?'Näherung':'',new Date(q.quotedAt*1000).toLocaleString('de-DE')].filter(Boolean).join(' · '):s.market
    groups.get(s.section).push([s.ticker,s.name,ok?q.last.toLocaleString('de-DE'):'—',q?.currency||'',ok?q.changePct:null,info,q?.closes,s.id])
   }
-  session.watch=[...groups]
+   return [...groups]
+  }
+  session.watch=groupRows({})
+  quotes.then(result=>{
+   session.watchPending=false
+   session.watchFailed=!result?.sparks
+   if(result?.sparks)session.watch=groupRows(result.sparks)
+   frame?.contentWindow?.refreshWatch?.()
+  })
  }
  if(index===3){
-  const res=await fetch('/desk-data/trades')
-  if(!res.ok)throw Error()
-  const {rows:entries,accounts}=await res.json()
+  const {rows:entries,accounts}=model
   const rows=entries.filter(entry=>entry.status==='geplant'||entry.status==='aktiv')
   session.trades=rows
   session.accounts=accounts
@@ -132,14 +168,10 @@ async function load(){
  return '<svg class="mark" aria-hidden="true" viewBox="0 0 40 40">'+Array.from({length:n},(_,i)=>'<ellipse cx="20" cy="12" rx="5" ry="9" transform="rotate('+360*i/n+' 20 20)"/>').join('')+'</svg>'
 }
  if(index===4){
-  const res=await fetch('/desk-data/waves'+location.search)
-  if(!res.ok)throw Error()
-  session.waves=await res.json()
+  session.waves=model
  }
  if(index===6){
-  const res=await fetch('/desk-data/summary')
-  if(!res.ok)throw Error()
-  session.summary=await res.json()
+  session.summary=model
   const groups=new Map()
   for(const a of session.summary.accounts){
    const key=a.kind+':'+(a.currency||a.name)

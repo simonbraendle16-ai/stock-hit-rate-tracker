@@ -143,6 +143,16 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
  .tools input{width:100%}
  #editor:not(.large)>:first-child{padding-left:34px}
 }
+@media(max-width:800px){
+ .stats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:20px}
+ .stats div{min-width:0;overflow-wrap:anywhere;white-space:normal}
+ .stats strong,.stats small{white-space:normal}
+}
+@media(max-width:560px){
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stats div:nth-child(odd){padding-left:0;border-left:none}
+ .stats div:nth-child(even){padding-left:12px;border-left:1px solid var(--line)}
+}
 .mood-legend{display:none}
 @media(max-width:950px){
  .state p,.state small{display:none}
@@ -210,10 +220,10 @@ palette.forEach(b=>b.onclick=()=>color(b));color(palette.find(b=>b.dataset.color
 
 const scenes=['Wendeltreppe','Datenlandschaft','Historischer Kartensaal']
 let at=0,timer,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+const loadHeader=parent.createHeaderLoader(document,scenes)
 function show(i){
  at=(i+scenes.length)%scenes.length
- all('header img').forEach((el,k)=>el.classList.toggle('shown',at===k))
- $('#caption').innerHTML='<small>MOTIV '+(at+1)+' / '+scenes.length+'</small>'+scenes[at]
+ loadHeader(at).then(visible=>{if(visible!==undefined)at=visible})
  const b=$('#pause')
  b.textContent=paused?'▶':'Ⅱ'
  b.title=paused?'Bildwechsel fortsetzen':'Bildwechsel pausieren'
@@ -225,7 +235,7 @@ $('#next').onclick=()=>show(at+1)
 $('#prev').onclick=()=>show(at-1)
 $('#pause').onclick=()=>{paused=!paused;show(at)}
 document.addEventListener('visibilitychange',()=>show(at))
-const firstPhoto=Math.floor(Math.random()*3);const photoList=document.querySelectorAll("img[data-later]");photoList[firstPhoto].src=photoList[firstPhoto].dataset.later;delete photoList[firstPhoto].dataset.later;show(firstPhoto);
+show(Math.floor(Math.random()*scenes.length))
 const historyData=parent.sessionData.summary.history
 const pct=v=>v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' %'
 function drawHistory({timeline,scope}){
@@ -419,13 +429,6 @@ if(pauseButton){
  const pauses=parent.sessionData.pause,id=document.body.dataset.page; if(pauses[id]!=null&&pauses[id]!==paused)pauseButton.click(); const freeze=()=>{pauses[id]=paused;document.body.classList.toggle('freeze',paused)}
  pauseButton.addEventListener('click',freeze);freeze()
 }
-window.addEventListener('load',()=>{
- const pending=[...document.querySelectorAll('img[data-later]')]
- const fetchNext=()=>{const image=pending.shift();if(!image)return;image.src=image.dataset.later;image.decode().catch(()=>{}).finally(()=>setTimeout(fetchNext,50))}
- setTimeout(fetchNext,80)
-})
-
-
 document.querySelectorAll('a[href]').forEach(a=>{if(!a.getAttribute('href').startsWith('#'))a.removeAttribute('href')})
 document.querySelectorAll('input,textarea,select').forEach(el=>el.autocomplete='off')
 

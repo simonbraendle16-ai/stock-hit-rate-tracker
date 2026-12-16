@@ -23,7 +23,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { parseFxRates } from '@/lib/margin'
-import { currencyCode, portfolioCurrency } from '@/lib/money-currency'
+import { portfolioCurrency } from '@/lib/money-currency'
 import {
   checkArchivable,
   checkDeletable,

@@ -349,7 +349,7 @@ export function AnalysisImport({
           points = [{ time: candles[candles.length - 1].time, price: it.prices[0] }]
         } else if (o.kind === 'fib') {
           type = 'fib'
-          let t1 = snapTime(timeAt(o.x1))
+          const t1 = snapTime(timeAt(o.x1))
           let t2 = snapTime(timeAt(o.x2))
           if (t1 === t2) t2 = candles[candles.length - 1].time
           points = [
@@ -358,7 +358,7 @@ export function AnalysisImport({
           ]
         } else {
           type = 'trendline'
-          let t1 = snapTime(timeAt(o.x1))
+          const t1 = snapTime(timeAt(o.x1))
           let t2 = snapTime(timeAt(o.x2))
           if (t1 === t2) {
             const idx = candles.findIndex((c) => c.time === t1)

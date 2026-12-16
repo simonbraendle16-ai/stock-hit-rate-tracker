@@ -1,6 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ closes: vi.fn(), refresh: vi.fn(), rows: [] as any[] }))
+const state = vi.hoisted(() => ({ closes: vi.fn(), refresh: vi.fn(), rows: [] as {id:number;market:string;providerSymbol:string;status:string;note?:string;price:number|null;changePct:number;currency:string;quotedAt:number;fetchedAt:Date}[] }))
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: async () => ({ user: { id: 'synthetic' } }) } } }))
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 vi.mock('@/lib/db', () => ({ db: { select: () => ({ from: () => ({ leftJoin: () => ({ where: async () => state.rows }) }) }) } }))

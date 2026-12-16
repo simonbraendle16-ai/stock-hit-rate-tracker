@@ -83,7 +83,7 @@ it("uses original snapshot for planned CRV even when the current target changes"
         accountCurrency: "EUR",
       },
     }),
-  } as any;
+  } as import('./trade-events').TradeEventRow;
   const a = metricSamples(
     [{ ...t, takeProfit: 200 }],
     new Map([[1, [event]]]),
@@ -99,7 +99,7 @@ it("uses original risk for realized R even without a recorded target, and keeps 
   const events=(snapshot:object)=>[
     {id:1,tradeId:1,type:"eroeffnet",at:new Date("2026-01-01"),quantity:1,price:100,fee:0,payload:JSON.stringify({planningSnapshot:snapshot})},
     {id:2,tradeId:1,type:"geschlossen",at:new Date("2026-01-02"),quantity:1,price:120,fee:0,payload:null},
-  ] as any;
+  ] as import('./trade-events').TradeEventRow[];
   const risk={entryPrice:100,stopLoss:90,direction:"long",positionSize:1,quoteToAccountRate:1,quoteCurrency:"EUR",accountCurrency:"EUR"};
   const noTarget=metricSamples([t],new Map([[1,events({...risk,takeProfit:null})]]))[0];
   expect(noTarget).toMatchObject({net:20,plannedCRV:null,realizedR:2});

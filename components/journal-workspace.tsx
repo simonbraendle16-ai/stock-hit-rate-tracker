@@ -1,12 +1,12 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type FormEvent } from 'react'
 import { createInsight, createJournalEntry, updateInsight, updateJournalEntry } from '@/app/actions/journal'
 import type { EvidenceRef, InsightStatus, JournalKind } from '@/lib/journal'
 
 type TradeOption = { id: number; ticker: string; status: string }
+type NoteOption = { id: string; situation: string; tradeId: number | null }
 type Entry = {
   id: string; tradeId: number | null; occurredAt: string; kind: string
   situation: string; intention: string | null; action: string | null
@@ -28,6 +28,14 @@ const statusNames: Record<string, string> = {
 
 function dateLabel(raw: string) {
   return new Date(raw).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function markDraft(event: FormEvent<HTMLFormElement>) {
+  event.currentTarget.dataset.journalDraft = 'true'
+}
+
+function allowDiscard() {
+  return !document.querySelector('form[data-journal-draft]') || window.confirm('Ungespeicherte Eingaben verwerfen?')
 }
 
 function JournalForm({ entry, trades, initialTradeId }: {
@@ -60,6 +68,7 @@ function JournalForm({ entry, trades, initialTradeId }: {
           await createJournalEntry(input)
           form.reset()
         }
+        delete form.dataset.journalDraft
         router.refresh()
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Speichern fehlgeschlagen.')
@@ -67,7 +76,7 @@ function JournalForm({ entry, trades, initialTradeId }: {
     })
   }
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} onChange={markDraft} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}>Trade-Bezug (optional)
           <select name="tradeId" className={`${field} mt-1`} defaultValue={entry?.tradeId ?? initialTradeId ?? ''}>
@@ -107,7 +116,7 @@ function JournalForm({ entry, trades, initialTradeId }: {
 }
 
 function EvidenceSelect({ name, title, selected, trades, entries }: {
-  name: string; title: string; selected: EvidenceRef[]; trades: TradeOption[]; entries: Entry[]
+  name: string; title: string; selected: EvidenceRef[]; trades: TradeOption[]; entries: NoteOption[]
 }) {
   const values = selected.map((ref) => `${ref.kind}:${ref.id}`)
   return (
@@ -130,7 +139,7 @@ function readRefs(data: FormData, name: string): EvidenceRef[] {
 }
 
 function InsightForm({ item, trades, entries, initialTradeId }: {
-  item?: Insight; trades: TradeOption[]; entries: Entry[]; initialTradeId: number | null
+  item?: Insight; trades: TradeOption[]; entries: NoteOption[]; initialTradeId: number | null
 }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
@@ -156,6 +165,7 @@ function InsightForm({ item, trades, entries, initialTradeId }: {
           await createInsight(input)
           form.reset()
         }
+        delete form.dataset.journalDraft
         router.refresh()
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Speichern fehlgeschlagen.')
@@ -164,7 +174,7 @@ function InsightForm({ item, trades, entries, initialTradeId }: {
   }
   const initialEvidence = item?.evidenceRefs ?? (initialTradeId ? [{ kind: 'trade' as const, id: String(initialTradeId) }] : [])
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} onChange={markDraft} className="space-y-3">
       <label className={label}>Aussage *
         <textarea name="statement" required rows={2} className={`${field} mt-1`} defaultValue={item?.statement ?? ''} placeholder="Welche Beobachtung möchtest du prüfen?" />
       </label>
@@ -199,7 +209,40 @@ function InsightForm({ item, trades, entries, initialTradeId }: {
   )
 }
 
-export function JournalWorkspace({ entries, insights, trades, initialTradeId }: {
+function Correction({ title, children }: { title: string; children: React.ReactNode }) {
+  const [opened, setOpened] = useState(false)
+  return <details className="mt-4 border-t border-border pt-3" onToggle={e => {
+    if (e.currentTarget.open) setOpened(true)
+  }}>
+    <summary className="cursor-pointer font-mono text-xs text-primary">{title}</summary>
+    {opened && children}
+  </details>
+}
+
+function JournalSearch({notes, trades}: {notes: NoteOption[]; trades: TradeOption[]}) {
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(20)
+  const term = query.trim().toLowerCase()
+  const byId = new Map(trades.map(t => [t.id, t.ticker]))
+  const matches = term ? [
+    ...notes.map(n => ({ url: '/journal?entries=1&note=' + n.id,
+      title: n.situation + (n.tradeId ? ' · #' + n.tradeId + ' ' + (byId.get(n.tradeId) ?? '') : '') })),
+    ...trades.map(t => ({ url: '/journal?tradeId=' + t.id, title: 'Trade #' + t.id + ' · ' + t.ticker }))
+  ].filter(item => item.title.toLowerCase().includes(term)) : []
+  return <section>
+    <input type="search" aria-label="Alle Notizen und Verknüpfungen durchsuchen" placeholder="Notizanfang, Kürzel oder #ID suchen"
+      className={field} value={query} onChange={e => { setQuery(e.target.value); setLimit(20) }} />
+    {term && <div className="mt-2 max-h-60 overflow-auto">
+      <small role="status">{matches.length} Treffer</small>
+      {matches.slice(0,limit).map(item => <a key={item.url} href={item.url}
+        className="block break-words py-2 text-sm text-primary hover:underline">{item.title}</a>)}
+      {matches.length > limit && <button type="button" onClick={() => setLimit(limit + 20)}>Weitere Treffer</button>}
+    </div>}
+  </section>
+}
+
+export function JournalWorkspace({ entries, notes, selectedNote, insights, trades, initialTradeId }: {
+  notes: NoteOption[]; selectedNote?: string
   entries: Entry[]; insights: Insight[]; trades: TradeOption[]; initialTradeId: number | null
 }) {
   const [tab, setTab] = useState<'journal' | 'insights'>('journal')
@@ -214,11 +257,13 @@ export function JournalWorkspace({ entries, insights, trades, initialTradeId }: 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => setTab('journal')} aria-pressed={tab === 'journal'} className={`rounded-md border px-3 py-2 font-mono text-xs ${tab === 'journal' ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>Journal · {visibleEntries.length}</button>
-        <button onClick={() => setTab('insights')} aria-pressed={tab === 'insights'} className={`rounded-md border px-3 py-2 font-mono text-xs ${tab === 'insights' ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>Erkenntnisse · {visibleInsights.length}</button>
-        {initialTradeId != null && <Link href="/journal" className="ml-auto font-mono text-xs text-muted-foreground hover:text-foreground">Filter: Trade #{initialTradeId} ×</Link>}
+        <button onClick={() => { if (tab !== 'journal' && allowDiscard()) { setStatusFilter('all'); setTab('journal') } }} aria-pressed={tab === 'journal'} className={`rounded-md border px-3 py-2 font-mono text-xs ${tab === 'journal' ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>Journal · {visibleEntries.length}</button>
+        <button onClick={() => { if (tab !== 'insights' && allowDiscard()) setTab('insights') }} aria-pressed={tab === 'insights'} className={`rounded-md border px-3 py-2 font-mono text-xs ${tab === 'insights' ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>Erkenntnisse · {visibleInsights.length}</button>
+        {initialTradeId != null && <a href="/journal" className="ml-auto font-mono text-xs text-muted-foreground hover:text-foreground">Filter: Trade #{initialTradeId} ×</a>}
       </div>
 
+      <JournalSearch key={tab} notes={notes} trades={trades} />
+      {selectedNote && <a className="text-sm text-primary" href="/journal?entries=1">Zurück zu den neuesten Notizen</a>}
       {tab === 'journal' ? <>
         <section className="panel p-4 sm:p-5">
           <h3 className="mb-4 font-heading text-lg font-semibold">Eine Situation festhalten</h3>
@@ -230,24 +275,23 @@ export function JournalWorkspace({ entries, insights, trades, initialTradeId }: 
             <div className="mb-2 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
               <span>{dateLabel(entry.occurredAt)}</span>
               <span>· {entry.kind === 'user_note' ? 'Persönliche Notiz' : 'Assistenzinterpretation'}</span>
-              {entry.tradeId != null && <Link href={`/trades/${entry.tradeId}`} className="text-primary hover:underline">· Trade #{entry.tradeId}</Link>}
+              {entry.tradeId != null && <a href={`/trades/${entry.tradeId}`} className="text-primary hover:underline">· Trade #{entry.tradeId}</a>}
             </div>
             <h3 className="font-heading text-base font-semibold text-foreground">{entry.situation}</h3>
             {entry.thoughts && <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{entry.thoughts}</p>}
             {entry.reflection && <p className="mt-2 whitespace-pre-wrap text-sm">{entry.reflection}</p>}
-            <details className="mt-4 border-t border-border pt-3">
-              <summary className="cursor-pointer font-mono text-xs text-primary">Details und Korrektur</summary>
+            <Correction title="Details und Korrektur">
               <div className="mt-4" key={`${entry.id}-${entry.version}`}><JournalForm entry={entry} trades={trades} initialTradeId={initialTradeId} /></div>
-            </details>
+            </Correction>
           </article>)}
         </div>
       </> : <>
         <section className="panel p-4 sm:p-5">
           <h3 className="mb-4 font-heading text-lg font-semibold">Eine Erkenntnis prüfen</h3>
-          <InsightForm trades={trades} entries={entries} initialTradeId={initialTradeId} />
+          <InsightForm trades={trades} entries={notes} initialTradeId={initialTradeId} />
         </section>
         <label className={`${label} max-w-xs`}>Status filtern
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={`${field} mt-1`}>
+          <select value={statusFilter} onChange={(event) => { if (allowDiscard()) setStatusFilter(event.target.value) }} className={`${field} mt-1`}>
             <option value="all">Alle</option>
             {Object.entries(statusNames).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
           </select>
@@ -260,10 +304,9 @@ export function JournalWorkspace({ entries, insights, trades, initialTradeId }: 
             {item.area && <p className="mt-1 text-xs text-muted-foreground">Bereich: {item.area}</p>}
             <p className="mt-2 text-xs text-muted-foreground">{item.evidenceRefs.length} Belege · {item.counterEvidenceRefs.length} Gegenbelege</p>
             {item.limits && <p className="mt-2 whitespace-pre-wrap text-sm">Grenzen: {item.limits}</p>}
-            <details className="mt-4 border-t border-border pt-3">
-              <summary className="cursor-pointer font-mono text-xs text-primary">Belege und Korrektur</summary>
-              <div className="mt-4" key={`${item.id}-${item.version}`}><InsightForm item={item} trades={trades} entries={entries} initialTradeId={initialTradeId} /></div>
-            </details>
+            <Correction title="Belege und Korrektur">
+              <div className="mt-4" key={`${item.id}-${item.version}`}><InsightForm item={item} trades={trades} entries={notes} initialTradeId={initialTradeId} /></div>
+            </Correction>
           </article>)}
         </div>
       </>}

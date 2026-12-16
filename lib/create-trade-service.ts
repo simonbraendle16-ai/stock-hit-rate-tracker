@@ -3,16 +3,10 @@ import { TradeInputError } from '@/lib/trade-input-error'
 import { readPlanFxSnapshot } from '@/lib/fx-service'
 import { normalizePlanContext, planGaps } from '@/lib/plan-context'
 import { db } from '@/lib/db'
-import { priceAlert, trade, tradeEvent, tradeTarget, assessment, stock } from '@/lib/db/schema'
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
-import { validatePreTradeAnswers, type PreTradeAnswer } from '@/lib/pre-trade-questions'
-import {
-  normalizeMoodCheck,
-  serializeMoodTags,
-  parseMoodTags,
-  moodScoreLabel,
-  type MoodCheckInput,
-} from '@/lib/emotions'
+import { trade, tradeEvent, tradeTarget, stock } from '@/lib/db/schema'
+import { and, eq } from 'drizzle-orm'
+import { validatePreTradeAnswers } from '@/lib/pre-trade-questions'
+
 import type { Market } from '@/lib/market-data/types'
 import { computeRiskReward, computeShares } from '@/lib/trade-math'
 import { currencyCode, portfolioCurrency, resolveMoneyCurrency } from '@/lib/money-currency'
@@ -23,62 +17,15 @@ import {
   type ContractTradeFelder,
 } from '@/lib/contract-trade'
 import { berechneDeckung, maxKontrakte, parseFxRates, pruefeDeckung } from '@/lib/margin'
-import {
-  computeDisciplineStats,
-  computeEquityStats,
-  computeMoodStats,
-  computeSetupStats,
-  computeTimeStats,
-  medianRiskFraction,
-  netCashflow,
-  parseViolations,
-  ratedRMultiples,
-  tradeNetPnl,
-  type DisciplineStats,
-  type EquityPoint,
-  type EquityStats,
-  type MoodStats,
-  type RuleViolation,
-  type SetupStats,
-  type TimeStats,
-  type TradeRow,
-  type TradeEventsByTrade,
-  type CashflowRow,
-} from '@/lib/trade-stats'
-import { parseSetupTags, rankSetupTags, serializeSetupTags } from '@/lib/setups'
-import {
-  isQuickTrade,
-  normalizeTradeKind,
-  requiresMoodCheck,
-  requiresPreTradeGate,
-  type TradeKind,
-} from '@/lib/trade-kind'
-import { simulateFuture, type MonteCarloStats } from '@/lib/monte-carlo'
-import {
-  settlePosition,
-  hasPartialSale,
-  isRiskReducingStop,
-  type TradeEventRow,
-} from '@/lib/trade-events'
-import {
-  blendedRiskReward,
-  effectiveTargets,
-  buildTargetPlan,
-  normalizeTargets,
-  plannedQty,
-  type TargetPlanInput,
-  type TradeTargetRow,
-} from '@/lib/trade-targets'
-import type { AlertKind } from '@/lib/alerts'
-import {
-  ensurePortfolios,
-  kindOf,
-  loadOwnedPortfolio,
-  loadScopeContext,
-  loadScopedCashflows,
-  tradeScopeWhere,
-} from '@/lib/portfolio-context'
-import { scopePortfolioIds, type PortfolioRow } from '@/lib/portfolio-scope'
+import { netCashflow, tradeNetPnl, type TradeEventsByTrade } from '@/lib/trade-stats'
+import { serializeSetupTags } from '@/lib/setups'
+import { normalizeTradeKind } from '@/lib/trade-kind'
+
+
+import { blendedRiskReward, buildTargetPlan, type TargetPlanInput } from '@/lib/trade-targets'
+
+import { kindOf, loadOwnedPortfolio, loadScopeContext, loadScopedCashflows } from '@/lib/portfolio-context'
+import { type PortfolioRow } from '@/lib/portfolio-scope'
 
 import { userSettings } from '@/lib/db/schema'
 import type { TradeInput } from '@/app/actions/trades'

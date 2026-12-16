@@ -228,7 +228,7 @@ export function parseHistoryCsv(
         volume: n("volume"),
       };
     } catch (e) {
-      throw new Error(`Zeile ${i + 2}: ${(e as Error).message}`);
+      throw new Error(`Zeile ${i + 2}: ${(e as Error).message}`, { cause: e });
     }
   });
   return validateHistory({ ...meta, origin: "csv", candles });

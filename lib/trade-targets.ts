@@ -12,7 +12,7 @@ import { TradeInputError } from '@/lib/trade-input-error'
 // bringt die Reihenfolge diese Datei selbst in Ordnung, statt sie vom Formular
 // zu verlangen.
 
-import type { trade, tradeTarget } from '@/lib/db/schema'
+import { tradeTarget } from '@/lib/db/schema'
 // Die Lage einer Stufe auf der Leiste rechnet dieselbe Funktion, die den
 // Kurs-Marker setzt — zwei Formeln für dieselbe Skala wären zwei Skalen.
 import { pricePositionFraction } from '@/lib/trade-stats'

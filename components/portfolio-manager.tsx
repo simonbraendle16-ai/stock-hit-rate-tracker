@@ -30,7 +30,7 @@ import {
   unarchivePortfolio,
   updatePortfolioMoney,
   updatePortfolioFxRates,
-  useAutomaticPortfolioFx,
+  useAutomaticPortfolioFx as selectAutomaticPortfolioFx,
 } from '@/app/actions/portfolios'
 import {
   MAX_PORTFOLIO_NAME,
@@ -580,7 +580,7 @@ function FxKurse({
             Für neue Trade-Pläne: {depot.fxMode === 'manual' ? 'manueller Ersatz' : 'automatische EZB-Referenzkurse'}.
             Referenzkurse sind Planwerte, keine Brokerabrechnung. Historische Trades behalten ihren eingefrorenen Kurs.
           </p>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void lauf(() => useAutomaticPortfolioFx(depot.id), 'Automatische EZB-Referenzkurse ausgewählt.')}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void lauf(() => selectAutomaticPortfolioFx(depot.id), 'Automatische EZB-Referenzkurse ausgewählt.')}>
             Automatische Referenzkurse verwenden
           </Button>
           <Field label="Referenzdatum des manuellen Ersatzkurses (UTC)">

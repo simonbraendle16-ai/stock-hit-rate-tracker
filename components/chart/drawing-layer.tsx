@@ -7,7 +7,7 @@ import type { Drawing, DrawingPoint } from '@/app/actions/drawings'
 import type { Candle } from '@/lib/market-data/types'
 import type { DrawTool } from './chart-toolbar'
 import { CHART_COLORS } from './colors'
-import { barStep, istProjektion, logicalToTime, snapTime, timeToLogical } from '@/lib/chart-coords'
+import { barStep, logicalToTime, snapTime, timeToLogical } from '@/lib/chart-coords'
 import { preisachsenBreite } from './axis-dom'
 import { DEFAULT_FIB, DEFAULT_FIBEXT, fibLinien, normalizeFibStil } from '@/lib/fib-levels'
 import { normalizeDrawingStyle, strichMuster } from '@/lib/drawing-style'
@@ -517,7 +517,7 @@ export function DrawingLayer({
       }
       return null
     },
-    [drawings, toPx, extendRay, kanalEnden, series],
+    [drawings, toPx, extendRay, kanalEnden, series, width],
   )
 
   /** Long/Short-Position: Defaults beim Platzieren (2 % Risiko, 2R Ziel). */

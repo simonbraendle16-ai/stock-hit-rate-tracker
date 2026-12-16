@@ -2,7 +2,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
 
-const state = vi.hoisted(() => ({ db: null as any, provider: vi.fn() }))
+const state = vi.hoisted(() => ({ db: null as import('drizzle-orm/pglite').PgliteDatabase | null, provider: vi.fn() }))
 vi.mock('@/lib/db', () => ({ get db() { return state.db } }))
 vi.mock('./index', () => ({ resolveProvider: () => ({ getCandles: state.provider }), providerByName: () => ({ getCandles: state.provider }) }))
 import { getStoredCandles, getStoredCloses } from './candle-store'

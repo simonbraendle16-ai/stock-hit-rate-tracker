@@ -5,7 +5,7 @@ import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core'
 import { eq } from 'drizzle-orm'
 import { stock, trade, candleSeries, candleCollectRun } from '@/lib/db/schema'
 
-const state = vi.hoisted(() => ({ db: null as any, fetch: vi.fn(), quotes: vi.fn() }))
+const state = vi.hoisted(() => ({ db: null as import('drizzle-orm/pglite').PgliteDatabase | null, fetch: vi.fn(), quotes: vi.fn() }))
 vi.mock('@/lib/db', () => ({ get db() { return state.db } }))
 vi.mock('./candle-store', () => ({ getStoredCandles: state.fetch }))
 vi.mock('./sync', () => ({ runSymbolSync: state.quotes }))
@@ -21,7 +21,7 @@ beforeAll(async () => {
     const columns = config.columns.map(c => {
       const v = c.default
       const d = v === undefined ? '' : ' DEFAULT ' + (typeof v === 'string' ? "'" + v.replaceAll("'", "''") + "'" :
-        typeof v === 'number' || typeof v === 'boolean' ? String(v) : dialect.sqlToQuery(v as any).sql)
+        typeof v === 'number' || typeof v === 'boolean' ? String(v) : dialect.sqlToQuery(v as import('drizzle-orm').SQL).sql)
       return `"${c.name}" ${c.getSQLType()}${c.primary ? ' PRIMARY KEY' : ''}${d}`
     })
     // composite key is created separately below
@@ -32,13 +32,13 @@ beforeAll(async () => {
 afterAll(async () => { await pg.close() })
 beforeEach(async () => {
   await pg.exec('TRUNCATE stock,trade,candle_series,candle_collect_run,background_job_gate RESTART IDENTITY')
-  await state.db.insert(stock).values({ id: 1, userId: 'synthetic', ticker: 'TEST', name: 'Isolated', market: 'aktien',
+  await state.db!.insert(stock).values({ id: 1, userId: 'synthetic', ticker: 'TEST', name: 'Isolated', market: 'aktien',
     providerSymbol: 'TEST', provider: 'yahoo', resolutionStatus: 'ok' })
   state.fetch.mockReset().mockResolvedValue([])
   state.quotes.mockReset().mockResolvedValue({ error: null, quotesFailed: 0 })
 })
 async function addTrade(id: number, status = 'aktiv', stockId = 1, userId = 'synthetic') {
-  await state.db.insert(trade).values({ id, stockId, userId, ticker: 'TEST', name: 'Isolated', status })
+  await state.db!.insert(trade).values({ portfolioId: 1, entryPrice: 1, direction: 'long', id, stockId, userId, ticker: 'TEST', status })
 }
 async function nextHour() { await pg.exec(`UPDATE background_job_gate SET "ranAt"=now()-interval '61 minutes'`) }
 
@@ -59,22 +59,22 @@ describe('isolated active-trade maintenance on PostgreSQL', () => {
   })
   it('multiple owners and trades sharing the symbol do not duplicate series', async () => {
     await addTrade(1); await addTrade(2)
-    await state.db.insert(stock).values({ id: 2, userId: 'other', ticker: 'TEST', name: 'Isolated', market: 'aktien', providerSymbol: 'TEST', provider: 'yahoo', resolutionStatus: 'ok' })
+    await state.db!.insert(stock).values({ id: 2, userId: 'other', ticker: 'TEST', name: 'Isolated', market: 'aktien', providerSymbol: 'TEST', provider: 'yahoo', resolutionStatus: 'ok' })
     await addTrade(3, 'aktiv', 2, 'other')
     expect((await runCandleCollect({})).seriesFetched).toBe(COLLECTED_INTERVALS.length)
-    await state.db.update(trade).set({ status: 'abgeschlossen' }).where(eq(trade.id, 1)); await nextHour()
+    await state.db!.update(trade).set({ status: 'abgeschlossen' }).where(eq(trade.id, 1)); await nextHour()
     expect((await runCandleCollect({})).seriesFetched).toBe(COLLECTED_INTERVALS.length)
-    await state.db.update(trade).set({ status: 'abgeschlossen' }); await nextHour()
+    await state.db!.update(trade).set({ status: 'abgeschlossen' }); await nextHour()
     const calls = state.fetch.mock.calls.length
     expect((await runCandleCollect({})).ran).toBe(false); expect(state.fetch).toHaveBeenCalledTimes(calls)
   })
   it('rechecks closure during a running job and retains historical series', async () => {
     await addTrade(1)
-    await state.db.insert(candleSeries).values({ symbol: 'HISTORY', interval: '1h', market: 'aktien', candleCount: 100, fetchedAt: new Date(0) })
-    state.fetch.mockImplementationOnce(async () => { await state.db.update(trade).set({ status: 'abgeschlossen' }); return [] })
+    await state.db!.insert(candleSeries).values({ symbol: 'HISTORY', interval: '1h', market: 'aktien', candleCount: 100, fetchedAt: new Date(0) })
+    state.fetch.mockImplementationOnce(async () => { await state.db!.update(trade).set({ status: 'abgeschlossen' }); return [] })
     expect((await runCandleCollect({})).seriesFetched).toBe(1)
     expect(state.quotes).toHaveBeenCalledTimes(1) // started while the trade was still active
-    expect((await state.db.select().from(candleSeries))[0]).toMatchObject({ symbol: 'HISTORY', candleCount: 100 })
+    expect((await state.db!.select().from(candleSeries))[0]).toMatchObject({ symbol: 'HISTORY', candleCount: 100 })
   })
   it('repeated, forced and parallel invocations share one persisted hourly claim', async () => {
     await addTrade(1)
@@ -89,15 +89,15 @@ describe('isolated active-trade maintenance on PostgreSQL', () => {
     state.fetch.mockRejectedValueOnce(new Error('isolated provider outage'))
     const report = await runCandleCollect({})
     expect(report.seriesFailed).toBe(1); expect(report.seriesFetched).toBe(COLLECTED_INTERVALS.length - 1)
-    expect((await state.db.select().from(candleCollectRun))[0]).toMatchObject({ seriesFailed: 1 })
+    expect((await state.db!.select().from(candleCollectRun))[0]).toMatchObject({ seriesFailed: 1 })
     await nextHour(); expect((await runCandleCollect({})).seriesFailed).toBe(0)
   })
   it('honors per-series 60-minute freshness and does not conflate a recent daily run', async () => {
     await addTrade(1)
-    await state.db.insert(candleSeries).values({ symbol: 'TEST', interval: '1h', market: 'aktien', candleCount: 20, fetchedAt: new Date() })
+    await state.db!.insert(candleSeries).values({ symbol: 'TEST', interval: '1h', market: 'aktien', candleCount: 20, fetchedAt: new Date() })
     expect((await runCandleCollect({})).seriesFetched).toBe(COLLECTED_INTERVALS.length - 1)
     expect(state.fetch.mock.calls.some(c => c[2] === '1h')).toBe(false)
-    await nextHour(); await state.db.update(candleSeries).set({ fetchedAt: new Date(Date.now() - 3_600_001) })
+    await nextHour(); await state.db!.update(candleSeries).set({ fetchedAt: new Date(Date.now() - 3_600_001) })
     expect((await runCandleCollect({})).seriesFetched).toBe(COLLECTED_INTERVALS.length)
   })
   it('does not accept a mismatched owner as active demand', async () => {

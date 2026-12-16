@@ -17,11 +17,10 @@ const icons=[
 function icon(i){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[i]+'"/></svg>'}
 const themes={mint:['Türkis','#36ffe5'],blue:['Eisblau','#65cdff'],purple:['Violett','#bd98ff']}
 
-const routes=['start','daily-sheet','watchlist','trades','wellen','journal','auswertung','archiv']
+
 const narrow=matchMedia('(max-width:1050px)')
 const home=$('desk-overview'), panel=$('#panel'), content=$('#content')
-const registry=new Map(), pending=new Map()
-let selected=0, generation=0, view=null
+let selected=0, view=null
 
 function pref(key,value){
   try{

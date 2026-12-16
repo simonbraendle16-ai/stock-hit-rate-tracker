@@ -1,22 +1,13 @@
 import { priceAlertsEnabled } from '@/lib/tracker-maintenance'
 import { db } from '@/lib/db'
 import { priceAlert, trade, tradeTarget } from '@/lib/db/schema'
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { getCachedQuote } from '@/lib/market-data/quote'
 import { MarketDataError, type Market } from '@/lib/market-data'
 import { createSymbolResolver } from '@/lib/market-data/lookup'
-import { runAlertCheck } from '@/lib/alert-run'
-import {
-  directionForLevel,
-  isAlertDirection,
-  isAlertKind,
-  isLevelReached,
-  type AlertDirection,
-  type AlertKind,
-  type AlertView,
-  type CreateAlertInput,
-} from '@/lib/alerts'
+
+import { directionForLevel, isLevelReached, type AlertKind } from '@/lib/alerts'
 
 
 async function tryQuote(symbol: string, market: Market) {

@@ -1,7 +1,7 @@
 // Windows entrypoint for the installed browser-use direct CLI, with a private QA session.
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { readFileSync, mkdtempSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { pathToFileURL } from 'node:url'

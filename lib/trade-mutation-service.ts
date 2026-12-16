@@ -1,5 +1,5 @@
 import { invalidateTradeAnalysis } from './invalidate-trade-analysis'
-import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq } from 'drizzle-orm'
 import { db } from './db'
 import { trade, tradeActionRequest, tradeEvent, tradeEventRevision, tradeSettlementReceipt, tradeTarget } from './db/schema'
 import { ApiError, hashToken, onlyKeys, positiveId } from './assistant-api'
