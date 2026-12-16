@@ -3,7 +3,7 @@ import { headers } from 'next/headers'
 import { day } from '@/lib/reflection'
 import { db } from '@/lib/db'
 import { portfolio, trade } from '@/lib/db/schema'
-import { eq, desc } from 'drizzle-orm'
+import { eq, desc, and, sql } from 'drizzle-orm'
 import { tradeScopeWhere } from '@/lib/portfolio-context'
 
 export async function GET() {
@@ -15,7 +15,10 @@ export async function GET() {
   const rows = await db.select({
     id:trade.id, portfolioId:trade.portfolioId, symbol:trade.ticker, time:trade.createdAt,
     note:trade.notes, why:trade.strategy, status:trade.status
-  }).from(trade).where(tradeScopeWhere(owner,accounts.map(a=>a.id))).orderBy(desc(trade.createdAt))
+  }).from(trade).where(and(
+    tradeScopeWhere(owner,accounts.map(a=>a.id)),
+    sql`NOT EXISTS (SELECT 1 FROM desk_trade_archive a WHERE a.trade_id = ${trade.id} AND a.owner_id = ${owner})`
+  )).orderBy(desc(trade.createdAt))
   return Response.json({accounts, rows:rows.map(({time,note,why,...t})=>({
     ...t, date:day(time), note:note??'', why:why??''
   }))},{headers:{'Cache-Control':'private, no-store'}})

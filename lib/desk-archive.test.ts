@@ -1,6 +1,14 @@
+import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { expect,test,vi } from 'vitest'
 import { GET } from '@/app/archiv/documents/route'
+import { NextRequest } from 'next/server'
+import { GET as archived, PATCH } from '@/app/api/assistant/v1/trades/archive/route'
+vi.mock('@/lib/assistant-api',()=>({
+  requireApiScope:async()=>user, readJsonObject:async(req:Request)=>req.json(),
+  ApiError:class extends Error {constructor(public status:number){super()}},
+  apiResponseError:(e:{status:number})=>{if(!e.status)throw e;return new Response(null,{status:e.status})}
+}))
 const db = new PGlite()
 let user:string|null=null
 vi.mock('@/lib/auth',()=>({auth:{api:{getSession:async()=>user?{user:{id:user}}:null}}}))
@@ -13,7 +21,7 @@ test('private document archive separates owners, links and fallback dates',async
     expect((await GET()).status).toBe(503)
     await db.exec(`
       CREATE TABLE stock(id int,"userId" text,name text,ticker text);
-      CREATE TABLE trade(id int,"userId" text,"stockId" int,ticker text,notes text,"closedAt" timestamp,"createdAt" timestamp);
+      CREATE TABLE trade(id int PRIMARY KEY,"userId" text,"stockId" int,ticker text,notes text,"closedAt" timestamp,"createdAt" timestamp);
       CREATE TABLE fibonacci_observation(id int,"userId" text,"stockId" int,"tradeId" int,"observedOn" text,
         "createdAt" timestamp,note text,wave text,status text);
       CREATE TABLE journal_entry(id int,"userId" text,"tradeId" int,"occurredAt" timestamp,"createdAt" timestamp,
@@ -28,6 +36,7 @@ test('private document archive separates owners, links and fallback dates',async
       INSERT INTO journal_entry SELECT i,'a',1,'2026-03-01','2026-03-01','Entry','user_note',null,null,null,null FROM generate_series(1,125) i;
       INSERT INTO journal_entry VALUES(126,'b',2,'2026-03-01','2026-03-01','private','user_note',null,null,null,null);
     `)
+    await db.exec(readFileSync('drizzle/0062_desk_trade_archive.sql','utf8'))
     const response=await GET()
     expect(response.headers.get('cache-control')).toContain('no-store')
     const docs=await response.json()
@@ -36,6 +45,21 @@ test('private document archive separates owners, links and fallback dates',async
     expect(JSON.stringify(docs)).not.toMatch(/private|hidden/)
     expect(docs.find((d:{id:string})=>d.id==='t1').links).toHaveLength(126)
     expect(docs.find((d:{id:string})=>d.id==='w1').dateLabel).toBe('Erfasst am 01.03.2026')
+    await db.exec('ALTER TABLE trade ADD COLUMN version integer DEFAULT 1')
+    const request=(items:{id:number,version:number}[])=>new NextRequest('https://test.invalid/',{method:'PATCH',body:JSON.stringify({items})})
+    const first={id:1,version:1}, active={id:3,version:1}
+    expect((await PATCH(request([first,first]))).status).toBe(400)
+    expect((await PATCH(request([first,{id:2,version:1}]))).status).toBe(409)
+    expect((await PATCH(request([first,{id:3,version:2}]))).status).toBe(409)
+    expect(await (await archived(request([]))).json()).toEqual({ids:[]})
+    expect(await (await PATCH(request([first,active]))).json()).toEqual({matched:2,added:2})
+    expect(await (await PATCH(request([first,active]))).json()).toEqual({matched:2,added:0})
+    expect(await (await archived(request([]))).json()).toEqual({ids:[1,3]})
+    expect((await db.query('SELECT status,version FROM trade WHERE id=3')).rows).toEqual([{status:'aktiv',version:1}])
+    const docsAfter=await (await GET()).json()
+    expect(docsAfter).toHaveLength(129)
+    expect(docsAfter.find((d:{id:string})=>d.id==='t3')).toMatchObject({text:'hidden',dateLabel:'Erfasst am 01.01.2026'})
+    expect(JSON.stringify(docsAfter)).not.toContain('private')
     user='empty'
     expect(await (await GET()).json()).toEqual([])
   }finally{await db.close()}
