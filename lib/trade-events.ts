@@ -36,8 +36,6 @@ export function isTradeEventType(v: string): v is TradeEventType {
   return (TRADE_EVENT_TYPES as readonly string[]).includes(v)
 }
 
-/** Ereignisse, die Kapital ins Spiel bringen (Menge + Kurs tragen Bedeutung). */
-const ENTRY_TYPES = new Set<TradeEventType>(['eroeffnet', 'nachkauf'])
 const EXIT_TYPES = new Set<TradeEventType>(['teilverkauf', 'geschlossen'])
 
 /** Chronologische Sortierung: nach fachlichem Zeitpunkt, bei Gleichstand nach id. */

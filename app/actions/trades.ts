@@ -16,35 +16,25 @@ import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { activateTradeForUser, updateTradePlanForUser, closeTradeForUser, partialCloseForUser, addToPositionForUser, executeTargetForUser } from '@/lib/trade-position-service'
 import { withManualTrade } from '@/lib/manual-trade'
-import { trade, tradeEvent, tradeTarget, assessment, stock } from '@/lib/db/schema'
+import { trade, tradeEvent, tradeTarget, assessment } from '@/lib/db/schema'
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { type PreTradeAnswer } from '@/lib/pre-trade-questions'
-import { normalizeMoodCheck, parseMoodTags, moodScoreLabel, type MoodCheckInput } from '@/lib/emotions'
-
-import { computeRiskReward } from '@/lib/trade-math'
-import {
-  contractTradeFelder,
-  gebundeneMargin,
-  specFromStock,
-  type ContractTradeFelder,
-} from '@/lib/contract-trade'
-import { berechneDeckung, maxKontrakte, parseFxRates, pruefeDeckung } from '@/lib/margin'
+import { parseMoodTags, moodScoreLabel } from '@/lib/emotions'
 import { computeDisciplineStats, computeEquityStats, computeMoodStats, computeSetupStats, computeTimeStats, medianRiskFraction, netCashflow, parseViolations, ratedRMultiples, tradeNetPnl, type DisciplineStats, type EquityStats, type MoodStats, type SetupStats, type TimeStats, type TradeRow, type TradeEventsByTrade, type CashflowRow } from '@/lib/trade-stats'
 import { parseSetupTags, rankSetupTags, serializeSetupTags } from '@/lib/setups'
-import { requiresMoodCheck, type TradeKind } from '@/lib/trade-kind'
+import { type TradeKind } from '@/lib/trade-kind'
 import { simulateFuture, type MonteCarloStats } from '@/lib/monte-carlo'
 import {
   settlePosition,
   type TradeEventRow,
 } from '@/lib/trade-events'
-import { blendedRiskReward, buildTargetPlan, type TargetPlanInput, type TradeTargetRow } from '@/lib/trade-targets'
+import { type TargetPlanInput, type TradeTargetRow } from '@/lib/trade-targets'
 import { getSettings } from '@/app/actions/settings'
 import { createPlanAlerts } from '@/app/actions/alerts'
 
-import { ensurePortfolios, loadOwnedPortfolio, loadScopeContext, loadScopedCashflows, tradeScopeWhere } from '@/lib/portfolio-context'
-import { type PortfolioRow } from '@/lib/portfolio-scope'
+import { ensurePortfolios, loadScopeContext, loadScopedCashflows, tradeScopeWhere } from '@/lib/portfolio-context'
 
 async function getUserId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -116,333 +106,6 @@ export type TradeInput = {
   // Erfassungsweg: 'langfristig' (voller Weg) oder 'schnell' (ohne Fragen-Gate).
   // Regeln in `lib/trade-kind.ts`; Unbekanntes fällt auf den vollen Weg zurück.
   tradeKind?: TradeKind
-}
-
-
-/**
- * Das Depot, in das ein neuer Trade gebucht wird.
- *
- * Mit ausdrücklicher Angabe: genau dieses, nach Prüfung der Eigentümerschaft.
- * Ohne Angabe: die aktive Auswahl — sofern sie ein einzelnes Depot ist. Das
- * Echtgeld-Aggregat ist bewusst KEIN Ziel; in eine Zusammenfassung kann man nicht
- * buchen, und stillschweigend „irgendein Echtgeld-Depot" zu wählen wäre wieder
- * eine Vorbelegung, die man übersieht. Deshalb wird hier nachgefragt statt geraten.
- */
-async function resolveZielDepot(
-  userId: string,
-  portfolioId: number | null | undefined,
-): Promise<PortfolioRow> {
-  if (portfolioId != null) return loadOwnedPortfolio(userId, portfolioId)
-
-  const { active } = await loadScopeContext(userId)
-  if (active) return active
-
-  throw new Error(
-    'Bitte wähle das Depot, in das dieser Trade gebucht werden soll — in die Zusammenfassung „Alle Echtgeld-Depots" kann nicht gebucht werden.',
-  )
-}
-
-/**
- * Die Deckung eines Depots: Kontostand minus bereits gebundener Einschuss.
- *
- * Kontostand = Startkapital + Ein-/Auszahlungen + realisierte P&L. Verluste
- * zählen also mit — nach zehn Verlusten ist eben nicht mehr alles frei, und
- * eine App, die das verschweigt, hilft beim Überziehen.
- *
- * `exceptTradeId` schließt einen Trade aus der Bindung aus. Beim Aktivieren
- * wird der eigene Trade sonst doppelt gezählt: einmal als bereits gebunden,
- * einmal als das, was gerade geprüft wird.
- */
-async function ladeDeckung(userId: string, portfolioId: number, exceptTradeId?: number) {
-  const depot = await loadOwnedPortfolio(userId, portfolioId)
-  const rows = await db
-    .select({
-      id: trade.id,
-      status: trade.status,
-      investedAmount: trade.investedAmount,
-      // Muss mit: `gebundeneMargin` zählt nur Kontrakt-Trades. Ohne diese
-      // Spalte wäre die Bindung stumm immer 0.
-      contracts: trade.contracts,
-    })
-    .from(trade)
-    .where(and(eq(trade.userId, userId), eq(trade.portfolioId, portfolioId)))
-
-  // Realisierte P&L des Depots — event-aware, exakt wie in der Bilanz.
-  const abgeschlossen = await db
-    .select()
-    .from(trade)
-    .where(
-      and(
-        eq(trade.userId, userId),
-        eq(trade.portfolioId, portfolioId),
-        eq(trade.status, 'abgeschlossen'),
-      ),
-    )
-  const eventsByTrade = await loadEventsByTrade(userId)
-  let realisiertePnl = 0
-  for (const t of abgeschlossen) {
-    const pnl = tradeNetPnl(t, eventsByTrade.get(t.id) ?? [])
-    if (pnl === null) throw new Error('Deckung nicht prüfbar: Bestands-P&L oder Währungsabrechnung unvollständig.')
-    realisiertePnl += pnl
-  }
-
-  const flows = await loadScopedCashflows(userId, [portfolioId])
-  const offene = rows.filter((r) => r.id !== exceptTradeId)
-  if (offene.some(r => r.contracts != null && ['aktiv', 'geplant'].includes(r.status) && r.investedAmount == null)) throw new Error('Gebundener Kontrakteinschuss unbekannt.')
-
-  return {
-    depot,
-    rates: parseFxRates(depot.fxRates),
-    deckung: berechneDeckung({
-      startCapital: depot.startCapital,
-      netCashflow: netCashflow(flows),
-      realisiertePnl,
-      gebundeneMargin: gebundeneMargin(offene),
-    }),
-  }
-}
-
-/**
- * Deckung prüfen und bei Unterdeckung abbrechen — mit einer Begründung, die die
- * Zahlen nennt und sagt, wie viele Kontrakte gegangen wären.
- *
- * Eine stille Überziehung wäre das Gegenteil von „das Risiko steht vor dem
- * Einstieg fest": Sie verschiebt die Entscheidung in den Moment, in dem der
- * Broker die Position zwangsweise schließt.
- */
-async function verlangeDeckung(args: {
-  snapshotRate?: number
-  userId: string
-  portfolioId: number
-  felder: ContractTradeFelder
-  ticker: string
-  exceptTradeId?: number
-}): Promise<{ einschussKonto: number | null; hinweis: string | null }> {
-  const { deckung, depot, rates } = await ladeDeckung(
-    args.userId,
-    args.portfolioId,
-    args.exceptTradeId,
-  )
-  const settings = await getSettings()
-  const kontowaehrung = portfolioCurrency(depot, settings.currency)
-  const checkedRates = args.snapshotRate == null ? rates : { ...rates, [args.felder.contractCurrency]: args.snapshotRate }
-
-  const pruefung = pruefeDeckung({
-    einschuss: args.felder.contractInitialMargin,
-    waehrung: args.felder.contractCurrency,
-    kontowaehrung,
-    rates: checkedRates,
-    deckung,
-    label: `${args.ticker} · ${args.felder.contracts} Kontrakte`,
-  })
-  if (pruefung.ok) {
-    // `hinweis` heißt: nicht prüfbar (Fremdwährung ohne hinterlegten Kurs).
-    // Dann gibt es auch keinen Einschuss in Kontowährung — die Spalte bleibt
-    // leer statt zu raten.
-    //
-    // Der Hinweis wird WEITERGEREICHT, nicht verschluckt. Ein Trade, der
-    // ungeprüft durchgeht, muss das sagen: Sonst sieht er aus wie einer, der
-    // die Prüfung bestanden hat. Und weil `investedAmount` leer bleibt, fällt
-    // er auch aus der gebundenen Margin — die Lücke wäre also doppelt still.
-    if (pruefung.hinweis) return { einschussKonto: null, hinweis: pruefung.hinweis }
-    return { einschussKonto: pruefung.benoetigt, hinweis: null }
-  }
-
-  const moeglich = maxKontrakte({
-    einschussJeKontrakt: args.felder.contractInitialMargin / args.felder.contracts,
-    waehrung: args.felder.contractCurrency,
-    kontowaehrung,
-    rates: checkedRates,
-    frei: deckung.frei,
-  })
-  const zusatz =
-    moeglich == null
-      ? ''
-      : moeglich === 0
-        ? ` Im Depot „${depot.name}" geht derzeit kein einziger Kontrakt.`
-        : ` Im Depot „${depot.name}" gehen derzeit ${moeglich} Kontrakte.`
-  throw new Error(pruefung.grund + zusatz)
-}
-
-/**
- * Die Kontrakt-Spalten eines Trades — oder `null`, wenn es keiner ist.
- *
- * Zwei Bedingungen müssen zusammenkommen: Der Nutzer hat Kontrakte angegeben,
- * UND das Instrument hat eine gültige Spezifikation. Fehlt eins von beidem,
- * bleibt es beim bisherigen Weg über Kapitaleinsatz und Stückzahl. Ein halb
- * bekannter Kontrakt wird bewusst nicht gerechnet — er wäre ein stiller
- * Falschwert mit dem 50-fachen Multiplikator.
- *
- * Aufgelöst wird über die `stockId` und nur ersatzweise über den Ticker: Ein
- * Trade hängt an seinem Instrument, und nur dort steht die Handeingabe.
- */
-async function ladeKontraktFelder(args: {
-  userId: string
-  stockId: number | null
-  ticker: string
-  market: string
-  contracts?: number | null
-  entryPrice: number
-  stopLoss: number
-  leverage: number
-}): Promise<ContractTradeFelder | null> {
-  const n = args.contracts
-  if (n == null || !Number.isFinite(n) || n <= 0) return null
-
-  let row: Parameters<typeof specFromStock>[0] = null
-  if (args.stockId != null) {
-    const [s] = await db
-      .select()
-      .from(stock)
-      .where(and(eq(stock.id, args.stockId), eq(stock.userId, args.userId)))
-    if (s) row = s
-  }
-  // Ohne verknüpftes Instrument bleibt die Vorgabe über die Kontrakt-Wurzel —
-  // eine Handeingabe gibt es dann naturgemäß nicht.
-  if (!row) row = { ticker: args.ticker, market: args.market }
-
-  const spec = specFromStock(row)
-  if (!spec) return null
-
-  return contractTradeFelder({
-    spec,
-    contracts: n,
-    entryPrice: args.entryPrice,
-    stopLoss: args.stopLoss,
-    leverage: args.leverage,
-  })
-}
-
-/** Hebel auf einen sinnvollen Bereich begrenzen; 1 = ungehebelt. */
-function normalizeLeverage(v: number | null | undefined): number {
-  if (v == null || !Number.isFinite(v) || v <= 0) return 1
-  return Math.min(v, 500)
-}
-
-/** Gebühr übernehmen, sonst den Standard aus den Einstellungen. Nie negativ. */
-function normalizeFee(v: number | null | undefined, fallback: number): number {
-  if (v == null || !Number.isFinite(v) || v < 0) return fallback
-  return v
-}
-
-/**
- * Emotions-Check-in prüfen — oder den Vorgang abbrechen.
- *
- * Der Check-in ist Pflicht (Etappe 4). Wäre er überspringbar, würde er genau
- * dann übersprungen, wenn man aufgewühlt ist — also in exakt den Fällen, die
- * die Auswertung sichtbar machen soll. Eine lückenhafte Erhebung wäre nicht
- * nur unvollständig, sie wäre systematisch schöngefärbt.
- *
- * Ein Skalenwert genügt; Tags und Notiz bleiben freiwillig.
- */
-function requireMood(input: MoodCheckInput | null | undefined, phase: 'entry' | 'exit') {
-  const mood = normalizeMoodCheck(input)
-  if (!mood) {
-    throw new Error(
-      phase === 'entry'
-        ? 'Emotions-Check-in fehlt: Bitte beschreibe, wie du dich vor dem Einstieg fühlst; die Skala ist freiwillig.'
-        : 'Emotions-Check-in fehlt: Bitte beschreibe, wie du dich beim Ausstieg fühlst; die Skala ist freiwillig.',
-    )
-  }
-  return mood
-}
-
-/**
- * Check-in je nach Erfassungsweg: Pflicht beim langfristigen Trade, freiwillig
- * beim schnellen (`lib/trade-kind.ts`). Wird beim schnellen Weg trotzdem einer
- * erfasst, zählt er ganz normal in die Auswertung — nur erzwungen wird er nicht.
- *
- * Die Begründung für die Ausnahme steht in `lib/trade-kind.ts`: eine hastig
- * weggeklickte Skala ist schlechter als gar keine, weil sie die Auswertung mit
- * Zufallswerten füllt statt sie ehrlich leer zu lassen.
- */
-function moodForKind(
-  kind: string | null | undefined,
-  input: MoodCheckInput | null | undefined,
-  phase: 'entry' | 'exit',
-) {
-  if (requiresMoodCheck(kind)) return requireMood(input, phase)
-  return normalizeMoodCheck(input)
-}
-
-// ---------------------------------------------------------------------------
-// Mutations
-// ---------------------------------------------------------------------------
-
-/**
- * Der Zielplan eines Trades: geprüfte Stufen plus die daraus ABGELEITETEN Felder
- * der Trade-Zeile.
- *
- * Sind Teilziele angegeben, sind sie der Plan — `takeProfit` und `takeProfitPct`
- * werden dann aus der ersten Stufe geschrieben und nicht mehr aus der Eingabe
- * übernommen (dieselbe Haltung wie bei `tradedWithMoney` seit Etappe 12: eine
- * Quelle, alles andere ist ihre Schreibweise). Das Chance-Risiko-Verhältnis ist
- * in diesem Fall der nach Anteilen gewichtete Wert — die erste Stufe allein wäre
- * eine zu kleine, die letzte eine zu große Aussage über denselben Plan.
- *
- * Ohne Teilziele bleibt alles exakt wie vorher: ein Ziel, ein R:R, keine Zeilen
- * in `trade_target`.
- */
-function resolveTargetPlan(input: {
-  entryPrice: number
-  stopLoss: number
-  direction: string
-  /** PFLICHT seit Migration 0032 — die Spalte ist NOT NULL. */
-  takeProfit: number
-  takeProfitPct?: number | null
-  targets?: TargetPlanInput[] | null
-}): {
-  targets: TargetPlanInput[]
-  takeProfit: number
-  takeProfitPct: number
-  riskRewardRatio: number | null
-} {
-  // Das Kursziel ist die ÄUSSERSTE Stufe, die Teilziele liegen davor, und der
-  // nicht verteilte Rest gehört dem Kursziel. Alles in einer reinen Funktion —
-  // siehe `buildTargetPlan` für den Grund, warum `takeProfit` nicht mehr die
-  // nächstliegende Stufe trägt.
-  const gestaffelt = buildTargetPlan({
-    entry: input.entryPrice,
-    stopLoss: input.stopLoss,
-    direction: input.direction,
-    kursziel: input.takeProfit,
-    teilziele: input.targets ?? [],
-  })
-  const letzte = gestaffelt[gestaffelt.length - 1]
-
-  return {
-    // Eine einzige Stufe ist kein Staffel-Plan, sondern ein gewöhnlicher Trade:
-    // Dann bleiben die Zeilen in `trade_target` leer und `effectiveTargets`
-    // liest `takeProfit` wie bisher als die eine Stufe. So ändert sich für den
-    // einfachen Fall nichts — weder in den Daten noch in der Anzeige.
-    targets: gestaffelt.length > 1 ? gestaffelt : [],
-    takeProfit: letzte.price,
-    takeProfitPct: letzte.sharePct,
-    riskRewardRatio:
-      gestaffelt.length > 1
-        ? blendedRiskReward({
-            entry: input.entryPrice,
-            stopLoss: input.stopLoss,
-            targets: gestaffelt,
-          })
-        : computeRiskReward(input.entryPrice, input.stopLoss, letzte.price),
-  }
-}
-
-/** Zeilen für `trade_target` aus dem geprüften Plan. Reihenfolge = Plan-Reihenfolge. */
-function targetRows(
-  tradeId: number,
-  userId: string,
-  targets: TargetPlanInput[],
-): (typeof tradeTarget.$inferInsert)[] {
-  return targets.map((t, i) => ({
-    tradeId,
-    userId,
-    sortOrder: i,
-    price: t.price,
-    sharePct: t.sharePct,
-    note: t.note ?? null,
-  }))
 }
 
 /** Alle Stufen eines Trades, in Reihenfolge (owner-gefiltert). */
@@ -521,40 +184,6 @@ async function loadEventsByTrade(userId: string): Promise<TradeEventsByTrade> {
   return map
 }
 
-/** Werte für das eröffnende Event, aus der Trade-Zeile abgeleitet. Wird beim
- *  Aktivieren geschrieben und — falls es fehlt (Trade vor Etappe 6 aktiviert) —
- *  von den Etappe-6-Aktionen nachgezogen, damit Settlement und Timeline
- *  vollständig sind. Der Einstiegskurs im Event ist der URSPRÜNGLICHE Plan-Einstieg;
- *  ein späterer Nachkauf verschiebt nur den Row-Durchschnitt, nicht dieses Event. */
-function openedEventValues(t: TradeRow, userId: string, over: Partial<TradeEventInsert> = {}) {
-  return {
-    tradeId: t.id,
-    userId,
-    type: 'eroeffnet' as const,
-    at: t.openedAt ?? new Date(),
-    quantity: t.positionSize ?? null,
-    price: t.entryPrice ?? null,
-    fee: t.tradedWithMoney ? (t.feeEntry ?? 0) : 0,
-    payload: null,
-    note: null,
-    ...over,
-  }
-}
-
-type TradeEventInsert = typeof tradeEvent.$inferInsert
-
-/** Positiver Zahlenwert erzwingen (Menge/Kurs) — sonst sprechender Abbruch. */
-function requirePositive(v: number | null | undefined, msg: string): number {
-  if (v == null || !Number.isFinite(v) || v <= 0) throw new Error(msg)
-  return v
-}
-
-/**
- * Activate a planned trade. Requires the 4-questions gate to be satisfied and
- * the Emotions-Check-in (Etappe 4) — der Zustand wird im Moment des Einstiegs
- * festgehalten, nicht rückwirkend erinnert.
- * Returns a Revenge-Guard warning if a loss was closed within the cooldown.
- */
 export async function listTradeTargets(id: number): Promise<TradeTargetRow[]> {
   const userId = await getUserId()
   await loadOwnedTrade(userId, id) // Autorisierung
@@ -574,19 +203,6 @@ export async function listTargetsForTrades(tradeIds: number[]): Promise<TradeTar
     .from(tradeTarget)
     .where(and(eq(tradeTarget.userId, userId), inArray(tradeTarget.tradeId, tradeIds)))
     .orderBy(asc(tradeTarget.tradeId), asc(tradeTarget.sortOrder))
-}
-
-/**
- * Die Anfangsposition eines Trades — Bezugsgröße für die Anteile der Stufen.
- *
- * Bewusst die Menge des eröffnenden Ereignisses und nicht die aktuelle: Der
- * Staffelplan wurde auf der Anfangsposition gemacht, nur so ergeben 50/30/20
- * zusammen wieder die ganze Position. Ein späterer Nachkauf verschiebt die
- * Stufen nicht — er vergrößert den Rest, der über die letzte Stufe hinausläuft.
- */
-function basisQuantity(t: TradeRow, events: TradeEventRow[]): number {
-  const opened = events.find((e) => e.type === 'eroeffnet')
-  return opened?.quantity ?? t.positionSize ?? 0
 }
 
 /**

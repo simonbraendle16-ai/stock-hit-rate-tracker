@@ -9,19 +9,14 @@ import { normalizePlanContext, planGaps, requireCompletePlan, demoExecutionGaps,
 import { hasRecentLoss, resolveManagementReview, type ManagementReview } from '@/lib/management-review'
 import { db } from '@/lib/db'
 
-import { priceAlert, trade, tradeEvent, tradeTarget, stock } from '@/lib/db/schema'
+import { priceAlert, trade, tradeEvent, tradeTarget } from '@/lib/db/schema'
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 
 import { normalizeMoodCheck, serializeMoodTags, type MoodCheckInput } from '@/lib/emotions'
 
 import { computeRiskReward, computeShares } from '@/lib/trade-math'
-import {
-  contractTradeFelder,
-  gebundeneMargin,
-  specFromStock,
-  type ContractTradeFelder,
-} from '@/lib/contract-trade'
+import { gebundeneMargin, type ContractTradeFelder } from '@/lib/contract-trade'
 import { berechneDeckung, maxKontrakte, parseFxRates, pruefeDeckung } from '@/lib/margin'
 import { netCashflow, parseViolations, tradeNetPnl, type TradeRow, type TradeEventsByTrade } from '@/lib/trade-stats'
 import { serializeSetupTags } from '@/lib/setups'
@@ -33,28 +28,13 @@ import {
 } from '@/lib/trade-events'
 import { blendedRiskReward, buildTargetPlan, plannedQty, type TargetPlanInput, type TradeTargetRow } from '@/lib/trade-targets'
 import type { AlertKind } from '@/lib/alerts'
-import { kindOf, loadOwnedPortfolio, loadScopeContext, loadScopedCashflows } from '@/lib/portfolio-context'
-import { type PortfolioRow } from '@/lib/portfolio-scope'
+import { kindOf, loadOwnedPortfolio, loadScopedCashflows } from '@/lib/portfolio-context'
 
 import type { TradeInput } from '@/app/actions/trades'
 import { userSettings } from '@/lib/db/schema'
 import { createPlanAlertsForUser } from '@/lib/plan-alert-service'
 import { eventTime, eventSource, revisionReason, eventsBeforeAction } from '@/lib/trade-history'
 import { projectPosition } from '@/lib/trade-projection'
-
-async function resolveZielDepot(
-  userId: string,
-  portfolioId: number | null | undefined,
-): Promise<PortfolioRow> {
-  if (portfolioId != null) return loadOwnedPortfolio(userId, portfolioId)
-
-  const { active } = await loadScopeContext(userId)
-  if (active) return active
-
-  throw new Error(
-    'Bitte wähle das Depot, in das dieser Trade gebucht werden soll — in die Zusammenfassung „Alle Echtgeld-Depots" kann nicht gebucht werden.',
-  )
-}
 
 /**
  * Die Deckung eines Depots: Kontostand minus bereits gebundener Einschuss.
@@ -178,55 +158,6 @@ async function verlangeDeckung(args: {
   throw new Error(pruefung.grund + zusatz)
 }
 
-/**
- * Die Kontrakt-Spalten eines Trades — oder `null`, wenn es keiner ist.
- *
- * Zwei Bedingungen müssen zusammenkommen: Der Nutzer hat Kontrakte angegeben,
- * UND das Instrument hat eine gültige Spezifikation. Fehlt eins von beidem,
- * bleibt es beim bisherigen Weg über Kapitaleinsatz und Stückzahl. Ein halb
- * bekannter Kontrakt wird bewusst nicht gerechnet — er wäre ein stiller
- * Falschwert mit dem 50-fachen Multiplikator.
- *
- * Aufgelöst wird über die `stockId` und nur ersatzweise über den Ticker: Ein
- * Trade hängt an seinem Instrument, und nur dort steht die Handeingabe.
- */
-async function ladeKontraktFelder(args: {
-  userId: string
-  stockId: number | null
-  ticker: string
-  market: string
-  contracts?: number | null
-  entryPrice: number
-  stopLoss: number
-  leverage: number
-}): Promise<ContractTradeFelder | null> {
-  const n = args.contracts
-  if (n == null || !Number.isFinite(n) || n <= 0) return null
-
-  let row: Parameters<typeof specFromStock>[0] = null
-  if (args.stockId != null) {
-    const [s] = await db
-      .select()
-      .from(stock)
-      .where(and(eq(stock.id, args.stockId), eq(stock.userId, args.userId)))
-    if (s) row = s
-  }
-  // Ohne verknüpftes Instrument bleibt die Vorgabe über die Kontrakt-Wurzel —
-  // eine Handeingabe gibt es dann naturgemäß nicht.
-  if (!row) row = { ticker: args.ticker, market: args.market }
-
-  const spec = specFromStock(row)
-  if (!spec) return null
-
-  return contractTradeFelder({
-    spec,
-    contracts: n,
-    entryPrice: args.entryPrice,
-    stopLoss: args.stopLoss,
-    leverage: args.leverage,
-  })
-}
-
 /** Hebel auf einen sinnvollen Bereich begrenzen; 1 = ungehebelt. */
 function normalizeLeverage(v: number | null | undefined): number {
   if (v == null || !Number.isFinite(v) || v <= 0) return 1
@@ -277,86 +208,6 @@ function moodForKind(
 ) {
   if (requiresMoodCheck(kind)) return requireMood(input, phase)
   return normalizeMoodCheck(input)
-}
-
-// ---------------------------------------------------------------------------
-// Mutations
-// ---------------------------------------------------------------------------
-
-/**
- * Der Zielplan eines Trades: geprüfte Stufen plus die daraus ABGELEITETEN Felder
- * der Trade-Zeile.
- *
- * Sind Teilziele angegeben, sind sie der Plan — `takeProfit` und `takeProfitPct`
- * werden dann aus der ersten Stufe geschrieben und nicht mehr aus der Eingabe
- * übernommen (dieselbe Haltung wie bei `tradedWithMoney` seit Etappe 12: eine
- * Quelle, alles andere ist ihre Schreibweise). Das Chance-Risiko-Verhältnis ist
- * in diesem Fall der nach Anteilen gewichtete Wert — die erste Stufe allein wäre
- * eine zu kleine, die letzte eine zu große Aussage über denselben Plan.
- *
- * Ohne Teilziele bleibt alles exakt wie vorher: ein Ziel, ein R:R, keine Zeilen
- * in `trade_target`.
- */
-function resolveTargetPlan(input: {
-  entryPrice: number
-  stopLoss: number
-  direction: string
-  /** PFLICHT seit Migration 0032 — die Spalte ist NOT NULL. */
-  takeProfit: number
-  takeProfitPct?: number | null
-  targets?: TargetPlanInput[] | null
-}): {
-  targets: TargetPlanInput[]
-  takeProfit: number
-  takeProfitPct: number
-  riskRewardRatio: number | null
-} {
-  // Das Kursziel ist die ÄUSSERSTE Stufe, die Teilziele liegen davor, und der
-  // nicht verteilte Rest gehört dem Kursziel. Alles in einer reinen Funktion —
-  // siehe `buildTargetPlan` für den Grund, warum `takeProfit` nicht mehr die
-  // nächstliegende Stufe trägt.
-  const gestaffelt = buildTargetPlan({
-    entry: input.entryPrice,
-    stopLoss: input.stopLoss,
-    direction: input.direction,
-    kursziel: input.takeProfit,
-    teilziele: input.targets ?? [],
-  })
-  const letzte = gestaffelt[gestaffelt.length - 1]
-
-  return {
-    // Eine einzige Stufe ist kein Staffel-Plan, sondern ein gewöhnlicher Trade:
-    // Dann bleiben die Zeilen in `trade_target` leer und `effectiveTargets`
-    // liest `takeProfit` wie bisher als die eine Stufe. So ändert sich für den
-    // einfachen Fall nichts — weder in den Daten noch in der Anzeige.
-    targets: gestaffelt.length > 1 ? gestaffelt : [],
-    takeProfit: letzte.price,
-    takeProfitPct: letzte.sharePct,
-    riskRewardRatio:
-      gestaffelt.length > 1
-        ? blendedRiskReward({
-            entry: input.entryPrice,
-            stopLoss: input.stopLoss,
-            targets: gestaffelt,
-          })
-        : computeRiskReward(input.entryPrice, input.stopLoss, letzte.price),
-  }
-}
-
-/** Zeilen für `trade_target` aus dem geprüften Plan. Reihenfolge = Plan-Reihenfolge. */
-function targetRows(
-  tradeId: number,
-  userId: string,
-  targets: TargetPlanInput[],
-): (typeof tradeTarget.$inferInsert)[] {
-  return targets.map((t, i) => ({
-    tradeId,
-    userId,
-    sortOrder: i,
-    price: t.price,
-    sharePct: t.sharePct,
-    note: t.note ?? null,
-  }))
 }
 
 /** Alle Stufen eines Trades, in Reihenfolge (owner-gefiltert). */

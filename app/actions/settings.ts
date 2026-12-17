@@ -82,18 +82,9 @@ export async function getSettings(): Promise<UserSettings> {
   }
 }
 
-function clampPositive(v: number, fallback: number): number {
-  return Number.isFinite(v) && v > 0 ? v : fallback
-}
-
 function clampPct(v: number, fallback: number): number {
   if (!Number.isFinite(v) || v <= 0) return fallback
   return v > 100 ? 100 : v
-}
-
-/** Gebühr darf 0 sein (gebührenfreier Broker), aber nie negativ. */
-function clampFee(v: number, fallback: number): number {
-  return Number.isFinite(v) && v >= 0 ? v : fallback
 }
 
 // Nur Währungen, für die die App eine sinnvolle Formatierung hat.

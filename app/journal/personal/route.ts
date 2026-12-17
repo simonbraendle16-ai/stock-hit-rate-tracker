@@ -2,7 +2,7 @@ import { headers } from 'next/headers'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { journalEntry } from '@/lib/db/schema'
-import { desc, eq } from 'drizzle-orm'
+import { desc, eq, sql } from 'drizzle-orm'
 import { normalizeJournalInput } from '@/lib/journal'
 import { day } from '@/lib/reflection'
 
@@ -15,7 +15,11 @@ export async function GET() {
   const id = await owner()
   if (!id) return new Response(null,{status:401})
   const rows = await db.select({time:journalEntry.occurredAt, lesson:journalEntry.reflection,
-    kind:journalEntry.kind, tradeId:journalEntry.tradeId, situation:journalEntry.situation, intention:journalEntry.intention, action:journalEntry.action, thoughts:journalEntry.thoughts, refs:journalEntry.sourceRefs}).from(journalEntry)
+    kind:journalEntry.kind, tradeId:journalEntry.tradeId, situation:journalEntry.situation, intention:journalEntry.intention, action:journalEntry.action, thoughts:journalEntry.thoughts,
+    // Only the three display tags belong in this projection.
+    refs:sql<string[]>`jsonb_path_query_array(${journalEntry.sourceRefs},
+      '$[*] ? (@ starts with "journal:theme:" || @ starts with "journal:feeling:" || @ starts with "journal:type:")')`
+  }).from(journalEntry)
     .where(eq(journalEntry.userId,id))
     .orderBy(desc(journalEntry.occurredAt))
   return Response.json(rows.map(({time,lesson,refs,kind,tradeId,situation,intention,action,thoughts}) => {

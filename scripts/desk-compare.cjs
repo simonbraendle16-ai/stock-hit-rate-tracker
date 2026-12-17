@@ -6,7 +6,7 @@ const p=await browser.newPage({reducedMotion:'reduce'})
 const errors=new Set()
 p.on('pageerror',e=>errors.add(e.message))
 let data,before
-const old=new Map(['desk/shell.js','desk/2-content.html','desk/6-content.html','journal-design/view.html','journal-design/journal.js'].map(name=>['/'+name,require('node:child_process').execFileSync('git',['show','9fb1f7f:public/'+name])]))
+const old=new Map(['desk/shell.js','desk/2-content.html','desk/3-content.html','journal-design/viewer.js','desk/6-content.html','journal-design/view.html','journal-design/journal.js'].map(name=>['/'+name,require('node:child_process').execFileSync('git',['show','9fb1f7f:public/'+name])]))
 await p.route('**/*',async r=>{
  const u=new URL(r.request().url()),k=u.pathname
  if(u.hostname!=='test.invalid'||r.request().method()!=='GET')return r.abort()
