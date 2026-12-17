@@ -16,14 +16,11 @@ export default async function NewTradePage() {
   return (
     <div className="desk-entry min-h-svh">
       <CockpitHeader userLabel={session.user.name || session.user.email} />
-      <main id="cockpit-content" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mb-6">
-          <h2 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+      <main id="cockpit-content" tabIndex={-1} className="mx-auto max-w-3xl px-3 py-4 sm:px-6 sm:py-5 [&>form]:space-y-3 [&>form>section]:rounded-2xl [&>form>section]:border-border [&>form>section]:bg-card [&>form>section]:p-3 sm:[&>form>section]:p-4 [&>form>section]:shadow-none [&>form>section>.space-y-4]:space-y-3">
+        <div className="mb-4 border-l-2 border-primary pl-3">
+          <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             Trade planen
           </h2>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">
-            Lege den Plan fest, bevor du ihn eingehst. Danach wird nur noch ausgeführt.
-          </p>
         </div>
         {/* Startkapital und Gebühren stehen am Depot (Etappe 12) und wechseln
             deshalb mit der Auswahl im Formular — sie kommen nicht mehr aus den
