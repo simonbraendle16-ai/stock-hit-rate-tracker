@@ -742,3 +742,9 @@ Ergebnissen von codegraph vertrauen, keine Grep-Verifikation hinterherschieben.
   `yahoo.ts` beides genau einmal neu. Bricht Yahoo dauerhaft weg, greift `providerChain` auf
   Twelve Data/Binance zurück — die können aber weder Terminkontrakte noch Indizes noch die
   Heimatbörsen, also bleiben dort Lücken. Das ist bekannt und bewusst.
+
+## Trading Desk · Kapazität und Nutzertrennung · 17.12.2026
+
+Die Monatsübersicht der Wellen liest vier Felder mit Besitzerprüfung für Beobachtung und Instrument. Das Wissensmanifest gruppiert die Kinddaten einmal je Abfrage und erhält Reihenfolge, Fingerprints und ETags. Keine Migration und keine neuen Umgebungsvariablen für den Betrieb.
+
+Für die isolierte Integrationsprüfung DESK_PG_BIN auf den lokalen PostgreSQL-18-bin-Ordner unter Windows setzen. Dann mit Vitest desk-two-sessions ausführen. Ohne die Variable wird der Test übersprungen. Der Test erzeugt temporär zwei Datenbanken und zwei synthetische Better-Auth-Sitzungen. Er prüft acht Lesewege, Journal- und Daily-Sheet-Schreibzugriffe sowie die Ablehnung unangemeldeter Leser. Die übrigen Schreibwege sind nicht Teil dieses Tests.

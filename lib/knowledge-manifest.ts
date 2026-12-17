@@ -56,6 +56,17 @@ const { userId: _eventOwner, ...eventColumns } = getTableColumns(tradeEvent)
 const { userId: _targetOwner, ...targetColumns } = getTableColumns(tradeTarget)
 const { userId: _revisionOwner, ...revisionColumns } = getTableColumns(tradeEventRevision)
 
+// Preserve the original order within each trade without rescanning all children.
+function byTrade<T extends { tradeId: number }>(rows: T[]) {
+  const groups = new Map<number, T[]>()
+  for (const row of rows) {
+    const group = groups.get(row.tradeId)
+    if (group) group.push(row)
+    else groups.set(row.tradeId, [row])
+  }
+  return groups
+}
+
 type Manifest = { items: { type: 'trade' | 'journal' | 'insight'; id: string; version: number; fingerprint: string }[]; etag: string; complete: true; schemaVersion: number }
 // Only fingerprints/IDs, never source text. Bounded process-local optimization;
 // cold starts and eviction simply rebuild the original complete manifest.
@@ -102,9 +113,12 @@ export async function knowledgeManifest(userId: string, reportRead?: (mode: 'rev
     const events = ids.length ? await tx.select(eventColumns).from(tradeEvent).where(and(eq(tradeEvent.userId, userId), inArray(tradeEvent.tradeId, ids))) : []
     const targets = ids.length ? await tx.select(targetColumns).from(tradeTarget).where(and(eq(tradeTarget.userId, userId), inArray(tradeTarget.tradeId, ids))) : []
     const revisions = ids.length ? await tx.select(revisionColumns).from(tradeEventRevision).where(and(eq(tradeEventRevision.userId, userId), inArray(tradeEventRevision.tradeId, ids))) : []
+    const eventGroups = byTrade(events)
+    const targetGroups = byTrade(targets)
+    const revisionGroups = byTrade(revisions)
     const items = [
       ...trades.map(row => ({ type: 'trade' as const, id: String(row.id), version: row.version,
-        fingerprint: fingerprint('trade', { ...row, events: events.filter(e => e.tradeId === row.id), targets: targets.filter(t => t.tradeId === row.id), eventRevisions: revisions.filter(r => r.tradeId === row.id) }) })),
+        fingerprint: fingerprint('trade', { ...row, events: eventGroups.get(row.id) ?? [], targets: targetGroups.get(row.id) ?? [], eventRevisions: revisionGroups.get(row.id) ?? [] }) })),
       ...journals.map(row => ({ type: 'journal' as const, id: row.id, version: row.version, fingerprint: fingerprint('journal', row) })),
       ...insights.map(row => ({ type: 'insight' as const, id: row.id, version: row.version, fingerprint: fingerprint('insight', row) })),
     ].sort((a, b) => `${a.type}:${a.id}`.localeCompare(`${b.type}:${b.id}`))

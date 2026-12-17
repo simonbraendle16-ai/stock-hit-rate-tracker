@@ -62,6 +62,13 @@ async function baseline(owner = 'owner') {
 }
 
 describe('knowledge manifest SQL projection', () => {
+  it('keeps simultaneous journal manifests separate across alternating owners', async () => {
+    const owners = ['owner', 'foreign', 'foreign', 'owner']
+    const expected = new Map([['owner', await baseline('owner')], ['foreign', await baseline('foreign')]])
+    const results = await Promise.all(owners.map(owner => knowledgeManifest(owner)))
+    expect(results[0].etag).not.toEqual(results[1].etag)
+    results.forEach((result, index) => expect(result).toEqual(expected.get(owners[index])))
+  })
   it('preserves the complete legacy manifest, owner boundary and snapshot options while reducing returned bytes', async () => {
     queries.length = 0
     const expected = await baseline()
