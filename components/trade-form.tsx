@@ -27,8 +27,6 @@ import {
 } from '@/components/target-stages'
 import { PaperBadge } from '@/components/paper-badge'
 import type { PortfolioOption } from '@/lib/portfolio-scope'
-import { emptyPlanContext } from '@/lib/plan-context'
-import { PlanContextFields } from '@/components/plan-context-fields'
 import { PRE_TRADE_QUESTIONS, type PreTradeAnswer } from '@/lib/pre-trade-questions'
 import {
   AlertTriangle,
@@ -38,13 +36,11 @@ import {
   Coins,
   FlaskConical,
   NotebookPen,
-  Route,
   Shield,
   Target,
   TrendingDown,
   TrendingUp,
   Waves,
-  Zap,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ticksBetween } from '@/lib/trade-math'
@@ -53,12 +49,8 @@ import { contractTradeFelder } from '@/lib/contract-trade'
 import type { ContractSpec } from '@/lib/contract-specs'
 import { currencySymbol, formatMoney } from '@/lib/format'
 import { resolveMoneyCurrency } from '@/lib/money-currency'
-import {
-  DEFAULT_TRADE_KIND,
-  TRADE_KIND_HINT,
-  TRADE_KIND_LABEL,
-  type TradeKind,
-} from '@/lib/trade-kind'
+
+const finalQuestions = PRE_TRADE_QUESTIONS.filter(q => q.key === 'emotions' || q.key === 'responsibility')
 
 const num = (n: number, d = 4) =>
   n.toLocaleString('de-DE', { maximumFractionDigits: d })
@@ -94,7 +86,16 @@ export function TradeForm({
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [reflection, setReflection] = useState<PreTradeAnswer[]>([])
-  const [planContext, setPlanContext] = useState(emptyPlanContext)
+  const [finalStep, setFinalStep] = useState(false)
+  const complete = finalQuestions.every(q => reflection.some(a => a.key === q.key))
+  function changeStep(final: boolean) {
+    setFinalStep(final)
+    requestAnimationFrame(() => {
+      const heading = document.getElementById('trade-step')
+      heading?.focus({ preventScroll: true })
+      heading?.scrollIntoView({ block: 'center' })
+    })
+  }
   const [spec, setSpec] = useState<ContractSpec | null>(null)
   const [instrumentStatus, setInstrumentStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [instrumentRetry, setInstrumentRetry] = useState(0)
@@ -119,10 +120,6 @@ export function TradeForm({
   const defaultFeeEntry = depot?.defaultFeeEntry ?? 0
   const defaultFeeExit = depot?.defaultFeeExit ?? 0
 
-  // Erfassungsweg. Vorbelegt ist der volle Weg — die Abkürzung wählt man
-  // bewusst, nicht aus Versehen.
-  const [tradeKind, setTradeKind] = useState<TradeKind>(DEFAULT_TRADE_KIND)
-  const quick = tradeKind === 'schnell'
   const money$ = (n: number | null | undefined) => formatMoney(n, currency)
   const [form, setForm] = useState({
     quoteCurrency: '',
@@ -131,21 +128,15 @@ export function TradeForm({
     entryPrice: '',
     stopLoss: '',
     takeProfit: '',
-    elliottInvalidation: '',
     market: 'aktien',
     positionSize: '',
     investedAmount: '',
     contracts: '',
     leverage: '1',
-    feeEntry: String(defaultFeeEntry),
-    feeExit: String(defaultFeeExit),
-    takeProfitPct: '100',
-    broker: '',
   })
 
   const set = (k: keyof typeof form, v: string) => {
     setForm((p) => updateSizeForm(p, k, v))
-    setPlanContext(p => ({ ...p, riskConfirmed: false }))
   }
 
   // Teilziele — optional und IMMER vor dem Kursziel. Das Kursziel selbst steht
@@ -195,7 +186,6 @@ export function TradeForm({
   useEffect(() => {
     let active = true
     setFxSnapshot(null); setFxError(null)
-    setPlanContext(previous => ({ ...previous, riskConfirmed: false }))
     if (portfolioId == null || !/^[A-Z]{3}$/.test(fxQuote)) { setFxBusy(false); return }
     setFxBusy(true)
     getTradePlanFx(portfolioId, fxQuote).then(result => {
@@ -228,8 +218,8 @@ export function TradeForm({
     form, targets: parseTargetDrafts(targets), conversion: conversion.value,
     conversionError: conversion.error, instrumentStatus, spec,
     fees: tradedWithMoney ? {
-      entry: quick || !form.feeEntry.trim() ? defaultFeeEntry : formNumber(form.feeEntry),
-      exit: quick || !form.feeExit.trim() ? defaultFeeExit : formNumber(form.feeExit),
+      entry: defaultFeeEntry,
+      exit: defaultFeeExit,
     } : { entry: 0, exit: 0 },
   })
   const money = preview.value ? { ...preview.value, sl: preview.value.stop } : null
@@ -358,10 +348,14 @@ export function TradeForm({
       toast.error(zielCheck.error)
       return
     }
-    void submitTrade(quick ? [] : reflection)
+    if (loading) return
+    if (!finalStep) {
+      changeStep(true)
+      return
+    }
+    if (complete) void submitTrade(reflection)
   }
 
-  // Schritt 2: Trade anlegen — mit den Antworten des vollen Wegs oder ohne.
   const submitTrade = async (answers: PreTradeAnswer[]) => {
     if (instrumentStatus !== 'ready') { toast.error('Instrumentprüfung noch nicht abgeschlossen.'); return }
     setLoading(true)
@@ -385,29 +379,23 @@ export function TradeForm({
         // einmal selbst — eine Zahl aus dem Browser ist eine Behauptung.
         contracts: spec && form.contracts ? formNumber(form.contracts) : null,
         leverage: form.leverage ? formNumber(form.leverage) : 1,
-        // Beim schnellen Trade bleiben Gebühren, Setup, Begründung und Elliott
-        // ungefragt: die Gebühren zieht der Server aus den Einstellungen, der
-        // Rest bleibt leer statt hastig ausgefüllt.
-        feeEntry: quick || form.feeEntry.trim() === '' ? null : formNumber(form.feeEntry),
-        feeExit: quick || form.feeExit.trim() === '' ? null : formNumber(form.feeExit),
-        takeProfitPct: !quick && form.takeProfitPct ? formNumber(form.takeProfitPct) : 100,
+        feeEntry: null,
+        feeExit: null,
+        takeProfitPct: 100,
         // Nur die TEILziele. Das Kursziel geht als `takeProfit` mit und wird
         // vom Server selbst ans Ende des Plans gesetzt (`buildTargetPlan`) —
         // schickte man den vollen Plan, läge es doppelt vor.
         targets: parseTargetDrafts(targets),
-        broker: quick ? null : form.broker || null,
-        elliottInvalidation:
-          !quick && form.elliottInvalidation ? formNumber(form.elliottInvalidation) : null,
         // Das Depot geht mit, die Handelsart NICHT: Der Server leitet sie daraus
         // ab (`createTrade`). Der Browser kann sie damit nicht mehr behaupten.
         portfolioId,
         preTradeAnswers: answers,
-        planContext: quick ? null : planContext,
-        tradeKind,
+        planContext: null,
+        tradeKind: 'schnell',
       }
       const result = await createTrade(payload)
       if (!result.ok) { toast.error(result.message); return }
-      const { id, deckungsHinweis, planReady } = result
+      const { id, deckungsHinweis } = result
       // Der Trade ist angelegt, aber die Deckung konnte NICHT geprüft werden
       // (Fremdwährung ohne hinterlegten Umrechnungskurs). Das gehört gesagt:
       // Sonst sieht ein ungeprüfter Trade aus wie einer, der die Prüfung
@@ -416,13 +404,7 @@ export function TradeForm({
       if (deckungsHinweis) {
         toast.warning(deckungsHinweis, { duration: Infinity, closeButton: true })
       }
-      toast.success(
-        quick
-          ? 'Schneller Trade angelegt — sofort aktivierbar.'
-          : planReady
-            ? 'Trade geplant — bereit zur Aktivierung.'
-            : 'Entwurf gespeichert. Ergänze die fehlenden Planangaben vor der Aktivierung.',
-      )
+      toast.success('Trade angelegt.')
       router.push(`/trades/${id}`)
       router.refresh()
     } catch (err) {
@@ -435,38 +417,10 @@ export function TradeForm({
   return (
     <>
     <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Erfassungsweg — bestimmt, wie viel Formular überhaupt kommt. */}
-      <FormSection icon={Route} title="Wie erfasst du diesen Trade?">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <ChoiceButton
-            active={!quick}
-            tone="primary"
-            icon={Shield}
-            onClick={() => setTradeKind('langfristig')}
-          >
-            {TRADE_KIND_LABEL.langfristig.toUpperCase()}
-          </ChoiceButton>
-          <ChoiceButton
-            active={quick}
-            tone="warning"
-            icon={Zap}
-            onClick={() => setTradeKind('schnell')}
-          >
-            {TRADE_KIND_LABEL.schnell.toUpperCase()}
-          </ChoiceButton>
-        </div>
-        <p className="note">{TRADE_KIND_HINT[tradeKind]}</p>
-        {quick && (
-          <p className="note">
-            Einstieg und <strong className="text-foreground">Stop bleiben Pflicht</strong> — ohne
-            sie wäre es kein schneller Plan, sondern keiner. Der Trade wird als „schnell"
-            gekennzeichnet, damit später sichtbar bleibt, dass hier kein Gate lief.
-          </p>
-        )}
-      </FormSection>
-
-
-
+      <p id="trade-step" tabIndex={-1} className="eyebrow" aria-live="polite">
+        {finalStep ? 'Schritt 2 von 2 · ' + form.ticker : 'Schritt 1 von 2 · Trade erfassen'}
+      </p>
+      {!finalStep && <>
       {/* Der Plan selbst: Handelsart, Instrument, Richtung, Kurse */}
       <FormSection
         icon={Target}
@@ -501,7 +455,7 @@ export function TradeForm({
                 active={portfolioId === p.id}
                 tone={p.kind === 'demo' ? 'warning' : 'positive'}
                 icon={p.kind === 'demo' ? FlaskConical : Banknote}
-                onClick={() => { setPortfolioId(p.id); setPlanContext(c => ({ ...c, riskConfirmed: false })) }}
+                onClick={() => setPortfolioId(p.id)}
               >
                 {p.name}
               </ChoiceButton>
@@ -627,7 +581,7 @@ export function TradeForm({
           direction={form.direction}
           kursziel={formNumber(form.takeProfit)}
           drafts={targets}
-          onChange={next => { setTargets(next); setPlanContext(c => ({ ...c, riskConfirmed: false })) }}
+          onChange={setTargets}
           disabled={loading}
         />
 
@@ -802,65 +756,6 @@ export function TradeForm({
             </ResultBlock>
           )}
 
-          {/* Gebühren und Teilverkaufs-Anteil sind auf dem schnellen Weg kein
-              Thema: es gelten die Standardgebühren aus den Einstellungen und
-              voller Verkauf am Ziel. Auf Papier fallen ohnehin keine Gebühren
-              an — dieselbe Regel wie in `tradeFees`. */}
-          {!quick && tradedWithMoney && (
-            <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-3">
-              <Field label={`Gebühr Kauf (${currencySymbol(currency)})`}>
-                <Input
-                  type="text"
-                  inputMode="decimal"
-                  step="any"
-                  min="0"
-                  value={form.feeEntry}
-                  onChange={(e) => set('feeEntry', e.target.value)}
-                  className={inputCls}
-                />
-              </Field>
-              <Field label={`Gebühr Verkauf (${currencySymbol(currency)})`}>
-                <Input
-                  type="text"
-                  inputMode="decimal"
-                  step="any"
-                  min="0"
-                  value={form.feeExit}
-                  onChange={(e) => set('feeExit', e.target.value)}
-                  className={inputCls}
-                />
-              </Field>
-              <Field
-                label="Anteil am Kursziel (%)"
-                hint={
-                  targets.length > 0
-                    ? 'Der Rest nach den Teilzielen — ergibt sich, nicht eintippbar.'
-                    : 'Ohne Teilziele geht die ganze Position ins Kursziel.'
-                }
-              >
-                {/* Nur noch Anzeige. Der Anteil des Kursziels ist seit dem
-                    Umbau der REST: 100 % minus die Teilziele. Ihn zusätzlich
-                    eintippen zu lassen hieße, zwei Wahrheiten über dieselbe
-                    Zahl zu führen — und der eingetippte Wert würde beim
-                    Speichern ohnehin von `buildTargetPlan` überschrieben. */}
-                <Input
-                  type="text"
-                  inputMode="decimal"
-                  step="any"
-                  value={
-                    zielCheck.targets.length > 0
-                      ? String(zielCheck.targets[zielCheck.targets.length - 1].sharePct)
-                      : form.takeProfitPct
-                  }
-                  onChange={(e) => set('takeProfitPct', e.target.value)}
-                  disabled={zielCheck.targets.length > 0}
-                  placeholder="100"
-                  className={inputCls}
-                />
-              </Field>
-            </div>
-          )}
-
           <div aria-live="polite" className="flex flex-col gap-3">
             <p className="eyebrow">Gewinn-/Verlustvorschau · {currency}</p>
             {preview.error && <InlineNotice tone="warning" icon={AlertTriangle}>Vorschau fehlt: {preview.error}</InlineNotice>}
@@ -868,7 +763,7 @@ export function TradeForm({
               <div className="flex flex-col gap-2">
                 <p className="note">
                   {fxSnapshot ? `Quelle: ${fxSnapshot.source === 'ecb' ? 'EZB-Referenzkurs' : fxSnapshot.source === 'manual' ? 'Manueller Depotkurs' : 'Gleiche Währung'}. Referenzstand: ${new Date(fxSnapshot.referenceAt).toLocaleDateString('de-DE')}. Abgerufen: ${new Date(fxSnapshot.fetchedAt).toLocaleString('de-DE')}.` : 'Aktuellen Referenzkurs automatisch laden oder einen belegten manuellen Ersatz in den Depoteinstellungen wählen.'}
-                  {' '}Die Formulareingaben bleiben erhalten. Neue Kurse erfordern eine erneute Risikobestätigung.
+                  {' '}Die Formulareingaben bleiben erhalten. Prüfe das Risiko nach der Aktualisierung erneut.
                 </p>
                 {fxSnapshot?.warning && <InlineNotice tone="warning">{fxSnapshot.warning}</InlineNotice>}
                 <a href="/settings" target="_blank" rel="noopener noreferrer" className="text-sm underline">Depoteinstellungen in neuem Tab öffnen</a>
@@ -946,31 +841,13 @@ export function TradeForm({
               />
             </Field>
           )}
-          {!quick && (
-            <Field label="Broker">
-              <Input
-                value={form.broker}
-                onChange={(e) => set('broker', e.target.value)}
-                placeholder="z. B. Interactive Brokers"
-                className={inputCls}
-              />
-            </Field>
-          )}
         </div>
-
-        {!quick && (
-          <Field label="Invalidierung des erwarteten Verlaufs" tone="warning">
-            <Input type="text" inputMode="decimal" value={form.elliottInvalidation}
-              onChange={e => set('elliottInvalidation', e.target.value)}
-              placeholder="Analyse ungültig ab …" className={inputCls} />
-          </Field>
-        )}
       </FormSection>
 
-      {!quick && <FormSection icon={Shield} title="Plan und Reflexion">
-        <PlanContextFields value={planContext} onChange={setPlanContext} disabled={loading} compact />
+      </>}
+      {finalStep && <FormSection icon={Shield} title="Finale Fragen" hint="Beantworte beide Fragen. Ja und Nein sind möglich.">
         <div className="grid gap-3 md:grid-cols-2">
-          {PRE_TRADE_QUESTIONS.filter(q => q.key === 'emotions' || q.key === 'responsibility').map(q => (
+          {finalQuestions.map(q => (
             <Field key={q.key} label={q.question}>
               <select className={selectCls} disabled={loading}
                 value={reflection.find(a => a.key === q.key)?.answer ?? ''}
@@ -982,7 +859,7 @@ export function TradeForm({
                     return [...rest, { ...q, answer, note: '' }]
                   })
                 }}>
-                <option value="">Offen lassen</option>
+                <option value="">Bitte auswählen</option>
                 <option value="ja">Ja</option>
                 <option value="nein">Nein</option>
               </select>
@@ -994,22 +871,21 @@ export function TradeForm({
       <div className="flex flex-col gap-3 pt-1 sm:flex-row">
         <Button
           type="submit"
-          disabled={loading || instrumentStatus !== 'ready' || !conversion.value || fxBusy}
+          disabled={loading || instrumentStatus !== 'ready' || !conversion.value || fxBusy || (finalStep && !complete)}
           className="btn-teal-glow h-11 flex-1 font-mono text-sm font-bold tracking-wider"
         >
           {loading
             ? 'WIRD GESPEICHERT…'
-            : quick
-              ? 'SCHNELLEN TRADE ANLEGEN'
-              : 'PLAN SPEICHERN'}
+            : finalStep ? 'Trade anlegen' : 'Weiter zu den finalen Fragen'}
         </Button>
         <Button
           type="button"
           variant="outline"
-          onClick={() => router.back()}
+          disabled={loading}
+          onClick={() => finalStep ? changeStep(false) : router.back()}
           className="h-11 px-6 font-mono text-sm"
         >
-          ABBRECHEN
+          {finalStep ? 'Zurück' : 'Abbrechen'}
         </Button>
       </div>
     </form>
