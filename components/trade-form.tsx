@@ -851,7 +851,11 @@ export function TradeForm({
 
       </>}
       {finalStep && <FormSection key={current.key} icon={Shield} title={'Frage ' + step + ' von ' + finalQuestions.length}>
-        <progress className="w-full accent-primary" aria-label="Fragenfortschritt" value={step} max={finalQuestions.length} />
+        <div role="progressbar" aria-label="Fragenfortschritt" aria-valuemin={0}
+          aria-valuenow={step} aria-valuemax={finalQuestions.length}
+          className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full bg-primary" style={{ width: (step / finalQuestions.length) * 100 + '%' }} />
+        </div>
         <p id="reflection-question" className="text-lg font-medium" aria-live="polite">{current.question}</p>
         {current.text ? (
           <textarea aria-labelledby="reflection-question" className="input-ocean w-full rounded-lg p-3"
