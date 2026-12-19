@@ -1,0 +1,16 @@
+[
+    {
+        "portfolioId":  16,
+        "portfolioName":  "E8 Markets N.1",
+        "currency":  "USD",
+        "product":  "E8 One Classic Markets",
+        "platform":  "Match-Trader"
+    },
+    {
+        "portfolioId":  15,
+        "portfolioName":  "E8 Markets N.2",
+        "currency":  "USD",
+        "product":  "E8 One Perpetual",
+        "platform":  "E8 Terminal"
+    }
+]

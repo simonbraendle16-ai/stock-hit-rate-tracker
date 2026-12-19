@@ -427,3 +427,19 @@ export async function assignPortfolioCurrency(id: number, raw: string): Promise<
 export async function moveTrade(...args: Parameters<typeof moveTradeImpl>) {
   return withManualTrade(await getUserId(), args[0], () => moveTradeImpl(...args))
 }
+
+export async function changePortfolioCurrency(id: number, from: string, to: string, rate: number, capital: number, stamp: string | null) {
+  const owner = await getUserId()
+  if (!Number.isInteger(id) || !Number.isFinite(rate) || !Number.isFinite(capital) ||
+      rate <= 0 || capital <= 0 || typeof from !== 'string' || typeof to !== 'string' ||
+      (stamp !== null && typeof stamp !== 'string')) throw new Error('Ungültige Eingabe.')
+  const result = await db.execute(sql`SELECT public.change_portfolio_currency(
+    ${owner}::text,${id}::int,${from}::text,${to}::text,${rate}::float8,${capital}::float8,${stamp}::text
+  ) AS data`)
+  const data = result.rows[0].data as {
+    error?: string, changed?: boolean, stamp?: string, oldCapital: number, capital: number,
+    entry: number, exit: number, items: {id:number, before:number|null, after:number|null, factor:number}[]
+  }
+  if (data.changed) revalidateAll()
+  return data
+}

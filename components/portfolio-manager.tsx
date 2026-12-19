@@ -1,5 +1,6 @@
 'use client'
 
+import e8Bindings from '@/lib/e8-bindings.json'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Input } from '@/components/ui/input'
@@ -21,7 +22,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { currencySymbol } from '@/lib/format'
-import { assignPortfolioCurrency } from '@/app/actions/portfolios'
+import { assignPortfolioCurrency, changePortfolioCurrency } from '@/app/actions/portfolios'
 import {
   archivePortfolio,
   createPortfolio,
@@ -136,11 +137,17 @@ function DepotZeile({
   const [startCapital, setStartCapital] = useState(String(p.startCapital))
   const [feeEntry, setFeeEntry] = useState(String(p.defaultFeeEntry))
   const [feeExit, setFeeExit] = useState(String(p.defaultFeeExit))
+  const [conversionCapital, setConversionCapital] = useState('')
+  const [conversionRate, setConversionRate] = useState('')
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof changePortfolioCurrency>> | null>(null)
   const [accountCurrency, setAccountCurrency] = useState(p.currency ?? '')
 
   const kind = normalizePortfolioKind(p.kind)
   const demo = kind === 'demo'
   const archiviert = p.archivedAt != null
+  const e8Binding = demo && !archiviert
+    ? e8Bindings.find((b) => b.portfolioId === p.id && b.portfolioName === p.name && b.currency === p.currency)
+    : undefined
   const letztesEchtgeld =
     !demo &&
     !archiviert &&
@@ -279,12 +286,47 @@ function DepotZeile({
           )}
         </div>
       </div>
+      {e8Binding && (
+        <p className="text-xs text-muted-foreground">
+          {e8Binding.product} · {e8Binding.platform} · Lokaler Lesezugriff
+        </p>
+      )}
 
       <Field label="Tatsächliche Depotwährung">
-        <select value={accountCurrency} disabled={busy || !!p.currency} onChange={e => setAccountCurrency(e.target.value)} className="input-ocean h-11 rounded-lg px-2.5 font-mono text-sm">
-          <option value="">Noch nicht bestätigt</option>
+        <select value={accountCurrency} disabled={busy || archiviert} onChange={e => { setAccountCurrency(e.target.value); setPreview(null); setConversionRate(''); setConversionCapital('') }} className="input-ocean h-11 rounded-lg px-2.5 font-mono text-sm">
+          <option value="" disabled={!!p.currency}>Noch nicht bestätigt</option>
           {['EUR', 'USD', 'CHF', 'GBP'].map(code => <option key={code} value={code}>{code}</option>)}
         </select>
+        {p.currency && accountCurrency && accountCurrency !== p.currency && (
+          <div className="space-y-3 rounded-lg border p-3">
+            <label className="block">Kurs für 1 {p.currency} in {accountCurrency}
+              <Input type="number" step="any" min="0" value={conversionRate} disabled={busy}
+                onChange={e => { setConversionRate(e.target.value); setPreview(null) }} />
+            </label>
+            <label className="block">Neues Startkapital in {accountCurrency}
+              <Input type="number" step="any" min="0" value={conversionCapital} disabled={busy}
+                onChange={e => { setConversionCapital(e.target.value); setPreview(null) }} />
+            </label>
+            <p className="note">Der Kurs gilt für Gebühren und Einsätze. Bei Trades mit Kursen in {accountCurrency} gilt der gespeicherte Wechselkurs des Trades. Stückzahlen und Einstiegspreise bleiben gleich. Die bisherigen Depot-Wechselkurse werden zurückgesetzt.</p>
+            {preview?.error && <p role="alert">{preview.error}</p>}
+            {preview?.stamp && <div aria-live="polite" className="space-y-1">
+              <p>Startkapital {preview.oldCapital} {p.currency} → {preview.capital} {accountCurrency}</p>
+              <p>Neue Standardgebühren für Einstieg und Ausstieg {(preview.entry * Number(conversionRate)).toFixed(2)} / {(preview.exit * Number(conversionRate)).toFixed(2)} {accountCurrency}</p>
+              <p>{preview.items.length} Trades betroffen</p>
+              {preview.items.map(t => <p key={t.id}>#{t.id} · {t.before == null ? 'Kein Einsatz hinterlegt' : t.before.toFixed(2) + ' ' + p.currency + ' → ' + t.after?.toFixed(2) + ' ' + accountCurrency} · Faktor {t.factor.toFixed(6)}</p>)}
+            </div>}
+            <Button type="button" disabled={busy || !(Number(conversionRate)>0 && Number(conversionCapital)>0)}
+              onClick={async () => {
+                setBusy(true)
+                try {
+                  const data = await changePortfolioCurrency(p.id, p.currency!, accountCurrency, Number(conversionRate), Number(conversionCapital), preview?.stamp ?? null)
+                  if (data.changed) { window.location.reload(); return }
+                  setPreview(data)
+                } catch { setPreview(null); toast.error('Währungswechsel nicht bestätigt. Bitte Depot neu laden.') }
+                finally { setBusy(false) }
+              }}>{preview?.stamp ? 'Verbindlich auf ' + accountCurrency + ' umstellen' : 'Umrechnung prüfen'}</Button>
+          </div>
+        )}
         {!p.currency && <>
           <p className="note">Ordnet bestehende Zahlen ihrer tatsächlichen Währung zu. Keine Umrechnung; erst nach Abgleich mit dem Broker bestätigen.</p>
           <Button type="button" disabled={busy || !accountCurrency} onClick={() => lauf(() => assignPortfolioCurrency(p.id, accountCurrency), 'Depotwährung bestätigt.')} variant="outline">Depotwährung bestätigen</Button>
