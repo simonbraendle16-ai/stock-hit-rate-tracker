@@ -14,7 +14,10 @@ export async function closeImportedExecution(userId: string, row: typeof trade.$
   let input: ReturnType<typeof normalizeExecutionImport>
   try { input = normalizeExecutionImport(body.import as Record<string, unknown>) } catch (e) { throw new ApiError(422, (e as Error).message) }
   const before = importedExecution(row), after = input.execution
-  if (row.userId !== userId || !before || row.status !== 'aktiv' || before.closeTime !== null || after.closeTime === null) throw new ApiError(422, 'Nur eine offen importierte Brokerposition kann mit einem Abschlussbeleg ergänzt werden.')
+  const settle = before?.broker === 'e8_terminal' && row.status === 'abgeschlossen' &&
+    row.result === null && before.net === null && after.net !== null && after.settlement &&
+    canonicalBody(before) === canonicalBody({...after, net:null, settlement:undefined})
+  if (row.userId !== userId || !before || (!settle && (row.status !== 'aktiv' || before.closeTime !== null)) || after.closeTime === null) throw new ApiError(422, 'Nur eine offen importierte Brokerposition kann mit einem Abschlussbeleg ergänzt werden.')
   if (input.portfolioId !== row.portfolioId || input.ticker !== row.ticker || input.market !== row.market || input.direction !== row.direction) throw new ApiError(422, 'Depot oder Tradezuordnung widerspricht dem Original.')
   for (const key of ['broker', 'accountFingerprint', 'positionId', 'volumeLots', 'units', 'openTime', 'openPrice', 'currency'] as const) {
     if (before[key] !== after[key]) throw new ApiError(422, 'Eröffnungsbeleg oder Brokeridentität darf beim Abschluss nicht geändert werden.')
@@ -25,6 +28,8 @@ export async function closeImportedExecution(userId: string, row: typeof trade.$
     externalSource: { kind: 'broker_execution_import', capturedAt: input.capturedAt, execution: after },
     externalRequestHash: hash, status: 'abgeschlossen', closedAt: new Date(after.closeTime!),
     actualExitPrice: after.closePrice, result: after.net === null ? null : after.net! > 0 ? 'gewinn' : after.net! < 0 ? 'verlust' : 'breakeven',
+    ...(after.settlement && row.notes === 'E8 Terminal ? Ausf?hrungsbeleg in Einheiten. Nettoergebnis und Anfangsrisiko nicht belegt.'
+      ? {notes:'E8 Terminal ? Nettoergebnis laut Tagesbeleg. Anfangsrisiko nicht belegt.'} : {}),
     version: row.version + 1,
   }).where(and(eq(trade.id, row.id), eq(trade.userId, userId))).returning()
   // A note preserves the original receipt without fabricating a units-based exit event.

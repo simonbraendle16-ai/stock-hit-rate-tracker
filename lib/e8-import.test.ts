@@ -12,3 +12,11 @@ test('multiple exits preserve individual fills and reject altered totals',()=>{
  expect(normalizeExecutionImport({...b,execution:{...e,fills}}).execution.fills).toEqual(fills)
  expect(()=>normalizeExecutionImport({...b,execution:{...e,fills,closePrice:4}})).toThrow()
 })
+
+test('only a matching closed E8 journal receipt supplies net',()=>{
+ const settlement={source:'e8_journal_day_context',tradeId:'b',net:0,day:'2026-01-02'}
+ const execution={...e,net:0,settlement}
+ expect(normalizeExecutionImport({...b,execution}).execution.net).toBe(0)
+ for(const patch of [{net:1},{closingUid:'other'},{closeTime:null},{net:null}])
+   expect(()=>normalizeExecutionImport({...b,execution:{...execution,...patch}})).toThrow()
+})

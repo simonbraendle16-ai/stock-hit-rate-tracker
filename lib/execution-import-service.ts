@@ -34,7 +34,7 @@ export async function importExecution(userId: string, raw: Record<string,unknown
       status:closed?'abgeschlossen':'aktiv', openedAt:new Date(e.openTime),
       closedAt:closed?new Date(e.closeTime!):null, actualExitPrice:e.closePrice,
       result:closed && e.net !== null?(e.net!>0?'gewinn':e.net!<0?'verlust':'breakeven'):null,
-      notes:e.broker==='e8_terminal'?'E8 Terminal · Ausführungsbeleg in Einheiten. Nettoergebnis und Anfangsrisiko nicht belegt.':'Aus Match-Trader übernommen. Tatsächliche Ausführung und Brokerergebnis; ursprünglicher Plan und Anfangsrisiko nicht erfasst. Menge im Beleg in Lots, keine Umdeutung in Stück.',
+      notes:e.settlement?'E8 Terminal ? Nettoergebnis laut Tagesbeleg. Anfangsrisiko nicht belegt.':e.broker==='e8_terminal'?'E8 Terminal · Ausführungsbeleg in Einheiten. Nettoergebnis und Anfangsrisiko nicht belegt.':'Aus Match-Trader übernommen. Tatsächliche Ausführung und Brokerergebnis; ursprünglicher Plan und Anfangsrisiko nicht erfasst. Menge im Beleg in Lots, keine Umdeutung in Stück.',
     }).returning()
     return {row,created:true}
   })

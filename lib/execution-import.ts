@@ -7,6 +7,7 @@ export type ExecutionImport = {
   volumeLots: number | null
   units?: number
   fills?: {id:string, side:string, units:number, price:number, at:string, pnl:number|null}[]
+  settlement?: {source:"e8_journal_day_context",tradeId:string,net:number,day:string}
   reportedPnl?: number | null
   openTime: string
   closeTime: string | null
@@ -40,7 +41,7 @@ export function normalizeExecutionImport(raw: Record<string, unknown>) {
   const e = raw.execution as ExecutionImport
   const fields = ['broker','accountFingerprint','positionId','closingUid','volumeLots','openTime','closeTime','openPrice','closePrice','currency','gross','net','commission','swap','closeReason','observedStop','observedTarget']
   const terminal = e?.broker === 'e8_terminal'
-  if (terminal) fields.push('units','reportedPnl','fills')
+  if (terminal) fields.push('units','reportedPnl','fills','settlement')
   if (!e || typeof e !== 'object' || Array.isArray(e) || Object.keys(e).some(k => !fields.includes(k))) throw new Error('Ausführungsbeleg fehlt.')
   if ((!terminal && e.broker !== 'match_trader') || e.currency !== 'USD' || !/^[a-f0-9]{64}$/.test(e.accountFingerprint)) throw new Error('Quellkonto oder Währung ungültig.')
   const text = (v: unknown, nullable = false) => nullable && v === null || typeof v === 'string' && v.length > 0 && v.length <= 200
@@ -49,7 +50,14 @@ export function normalizeExecutionImport(raw: Record<string, unknown>) {
   if (!text(e.positionId) || !text(e.closingUid,true) || !text(e.closeReason,true) || (terminal ? e.volumeLots !== null || !number(e.units,true) : !number(e.volumeLots,true)) || !number(e.openPrice,true) || !date(e.openTime) || !date(raw.capturedAt)) throw new Error('Ausführung unvollständig.')
   if (Date.parse(e.openTime) > Date.parse(String(raw.capturedAt))) throw new Error('Eröffnung nach Beobachtung.')
   if (terminal) {
-    if (raw.portfolioId !== 15 || e.commission !== null || e.swap !== null || e.net !== null || e.gross !== null ||
+    const proof = e.settlement
+    if (proof !== undefined || e.net !== null) {
+      if (!proof || !e.closeTime || proof.source !== 'e8_journal_day_context' ||
+          proof.tradeId !== e.closingUid || !number(e.net) || proof.net !== e.net ||
+          typeof proof.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(proof.day) ||
+          Object.keys(proof).length !== 4) throw new Error('Ung?ltiger E8-Tagesbeleg.')
+    }
+    if (raw.portfolioId !== 15 || e.commission !== null || e.swap !== null || e.gross !== null ||
         e.observedStop !== null || e.observedTarget !== null || e.closeReason !== null ||
         (e.closeTime === null ? e.closingUid !== null || e.closePrice !== null || e.reportedPnl !== null :
           !date(e.closeTime) || Date.parse(e.closeTime) < Date.parse(e.openTime) || Date.parse(e.closeTime) > Date.parse(String(raw.capturedAt)) ||
