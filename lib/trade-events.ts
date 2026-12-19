@@ -119,9 +119,9 @@ export function settlePosition(t: TradeRow, events: TradeEventRow[]): PositionSe
   const imported = importedExecution(t)
   if (imported) {
     const closed = imported.closeTime !== null
-    return {moneyComplete:closed, openQty:closed?0:NaN, avgEntry:imported.openPrice,
+    return {moneyComplete:closed && imported.net !== null, openQty:closed?0:NaN, avgEntry:imported.openPrice,
       totalEntered:NaN,totalExited:closed?NaN:0,realizedGross:imported.gross??NaN,
-      realizedExitFees:closed?-imported.commission-imported.swap:NaN,entryFees:0,
+      realizedExitFees:closed && imported.commission != null && imported.swap != null ?-imported.commission-imported.swap:NaN,entryFees:0,
       realizedNet:imported.net??NaN,totalNet:imported.net??NaN,plannedRiskMoney:NaN,
       realizedR:NaN,isFullyClosed:closed,hasEvents:events.length>0}
   }

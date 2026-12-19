@@ -1,10 +1,12 @@
 /** A broker execution is evidence of an outcome, not evidence of an original plan. */
 export type ExecutionImport = {
-  broker: 'match_trader'
+  broker: 'match_trader' | 'e8_terminal'
   accountFingerprint: string
   positionId: string
   closingUid: string | null
-  volumeLots: number
+  volumeLots: number | null
+  units?: number
+  reportedPnl?: number | null
   openTime: string
   closeTime: string | null
   openPrice: number
@@ -12,8 +14,8 @@ export type ExecutionImport = {
   currency: 'USD'
   gross: number | null
   net: number | null
-  commission: number
-  swap: number
+  commission: number | null
+  swap: number | null
   closeReason: string | null
   observedStop: number | null
   observedTarget: number | null
@@ -36,19 +38,29 @@ export function normalizeExecutionImport(raw: Record<string, unknown>) {
   if (!['long','short'].includes(String(raw.direction))) throw new Error('Richtung fehlt.')
   const e = raw.execution as ExecutionImport
   const fields = ['broker','accountFingerprint','positionId','closingUid','volumeLots','openTime','closeTime','openPrice','closePrice','currency','gross','net','commission','swap','closeReason','observedStop','observedTarget']
+  const terminal = e?.broker === 'e8_terminal'
+  if (terminal) fields.push('units','reportedPnl')
   if (!e || typeof e !== 'object' || Array.isArray(e) || Object.keys(e).some(k => !fields.includes(k))) throw new Error('Ausführungsbeleg fehlt.')
-  if (e.broker !== 'match_trader' || e.currency !== 'USD' || !/^[a-f0-9]{64}$/.test(e.accountFingerprint)) throw new Error('Quellkonto oder Währung ungültig.')
+  if ((!terminal && e.broker !== 'match_trader') || e.currency !== 'USD' || !/^[a-f0-9]{64}$/.test(e.accountFingerprint)) throw new Error('Quellkonto oder Währung ungültig.')
   const text = (v: unknown, nullable = false) => nullable && v === null || typeof v === 'string' && v.length > 0 && v.length <= 200
   const number = (v: unknown, positive = false) => typeof v === 'number' && Number.isFinite(v) && (!positive || v > 0)
   const date = (v: unknown) => typeof v === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(v) && Number.isFinite(Date.parse(v))
-  if (!text(e.positionId) || !text(e.closingUid,true) || !text(e.closeReason,true) || !number(e.volumeLots,true) || !number(e.openPrice,true) || !date(e.openTime) || !date(raw.capturedAt)) throw new Error('Ausführung unvollständig.')
+  if (!text(e.positionId) || !text(e.closingUid,true) || !text(e.closeReason,true) || (terminal ? e.volumeLots !== null || !number(e.units,true) : !number(e.volumeLots,true)) || !number(e.openPrice,true) || !date(e.openTime) || !date(raw.capturedAt)) throw new Error('Ausführung unvollständig.')
   if (Date.parse(e.openTime) > Date.parse(String(raw.capturedAt))) throw new Error('Eröffnung nach Beobachtung.')
-  if (![e.observedStop,e.observedTarget].every(v => v === null || number(v,true)) || !number(e.commission) || !number(e.swap) || e.commission > 0) throw new Error('Kosten oder beobachtete Levels ungültig.')
+  if (terminal) {
+    if (raw.portfolioId !== 15 || e.commission !== null || e.swap !== null || e.net !== null || e.gross !== null ||
+        e.observedStop !== null || e.observedTarget !== null || e.closeReason !== null ||
+        (e.closeTime === null ? e.closingUid !== null || e.closePrice !== null || e.reportedPnl !== null :
+          !date(e.closeTime) || Date.parse(e.closeTime) < Date.parse(e.openTime) || Date.parse(e.closeTime) > Date.parse(String(raw.capturedAt)) ||
+          !text(e.closingUid) || !number(e.closePrice,true) || !(e.reportedPnl === null || number(e.reportedPnl)))) throw new Error('E8-Ausführung unvollständig.')
+  } else {
+  if (![e.observedStop,e.observedTarget].every(v => v === null || number(v,true)) || !number(e.commission) || !number(e.swap) || e.commission! > 0) throw new Error('Kosten oder beobachtete Levels ungültig.')
   if (e.closeTime === null) {
     if (e.closingUid !== null || e.closePrice !== null || e.gross !== null || e.net !== null || e.closeReason !== null) throw new Error('Offene Position hat kein realisiertes Ergebnis.')
   } else {
     if (!date(e.closeTime) || Date.parse(e.closeTime) < Date.parse(e.openTime) || Date.parse(e.closeTime) > Date.parse(String(raw.capturedAt)) || !text(e.closingUid) || !number(e.closePrice,true) || !number(e.gross) || !number(e.net)) throw new Error('Abschlussbeleg unvollständig.')
-    if (Math.abs(e.gross! + e.commission + e.swap - e.net!) > 0.011) throw new Error('Nettoergebnis widerspricht Kostenbeleg.')
+    if (Math.abs(e.gross! + e.commission! + e.swap! - e.net!) > 0.011) throw new Error('Nettoergebnis widerspricht Kostenbeleg.')
+  }
   }
   return { portfolioId: Number(raw.portfolioId), ticker: raw.ticker.toUpperCase(), market: String(raw.market), direction: String(raw.direction), execution: e, capturedAt: String(raw.capturedAt) }
 }

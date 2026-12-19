@@ -16,7 +16,7 @@ export async function closeImportedExecution(userId: string, row: typeof trade.$
   const before = importedExecution(row), after = input.execution
   if (row.userId !== userId || !before || row.status !== 'aktiv' || before.closeTime !== null || after.closeTime === null) throw new ApiError(422, 'Nur eine offen importierte Brokerposition kann mit einem Abschlussbeleg ergänzt werden.')
   if (input.portfolioId !== row.portfolioId || input.ticker !== row.ticker || input.market !== row.market || input.direction !== row.direction) throw new ApiError(422, 'Depot oder Tradezuordnung widerspricht dem Original.')
-  for (const key of ['broker', 'accountFingerprint', 'positionId', 'volumeLots', 'openTime', 'openPrice', 'currency'] as const) {
+  for (const key of ['broker', 'accountFingerprint', 'positionId', 'volumeLots', 'units', 'openTime', 'openPrice', 'currency'] as const) {
     if (before[key] !== after[key]) throw new ApiError(422, 'Eröffnungsbeleg oder Brokeridentität darf beim Abschluss nicht geändert werden.')
   }
   if (Date.parse(input.capturedAt) < Date.parse(row.externalSource!.capturedAt)) throw new ApiError(422, 'Abschlussbeobachtung liegt vor dem vorhandenen Beleg.')
@@ -24,7 +24,7 @@ export async function closeImportedExecution(userId: string, row: typeof trade.$
   const [saved] = await db.update(trade).set({
     externalSource: { kind: 'broker_execution_import', capturedAt: input.capturedAt, execution: after },
     externalRequestHash: hash, status: 'abgeschlossen', closedAt: new Date(after.closeTime!),
-    actualExitPrice: after.closePrice, result: after.net! > 0 ? 'gewinn' : after.net! < 0 ? 'verlust' : 'breakeven',
+    actualExitPrice: after.closePrice, result: after.net === null ? null : after.net! > 0 ? 'gewinn' : after.net! < 0 ? 'verlust' : 'breakeven',
     version: row.version + 1,
   }).where(and(eq(trade.id, row.id), eq(trade.userId, userId))).returning()
   // A note preserves the original receipt without fabricating a units-based exit event.
