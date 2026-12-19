@@ -357,6 +357,9 @@ export function TradeCard({
             >
               <Play className="size-3" /> Aktivieren
             </Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => setCloseOpen(true)}>
+              Abschluss erfassen
+            </Button>
             <Button
               size="sm"
               variant="outline"

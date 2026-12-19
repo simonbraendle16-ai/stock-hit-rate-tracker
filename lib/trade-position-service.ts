@@ -792,6 +792,7 @@ export async function closeTradeForUser(
   data: {
     result?: 'gewinn' | 'verlust' | 'breakeven'
     at?: string
+    tradeNet?: number | null
     actualExitPrice?: number | null
     followedPlan?: boolean | null
     lossAccepted?: boolean
@@ -808,19 +809,23 @@ export async function closeTradeForUser(
     quantity?: number
     note?: string
   },
+  historicalStart?: Date,
 ): Promise<void> {
   const t = await loadOwnedTrade(userId, id)
-  if (t.status !== 'aktiv') throw new Error('Nur aktive Trades können abgeschlossen werden.')
+  if (historicalStart) {
+    if (t.status !== 'geplant' || t.openedAt || data.targetId != null) throw new Error('Trade wurde bereits bearbeitet.')
+    if (!(Number(t.positionSize) > 0)) {
+      t.positionSize = requirePositive(data.quantity ?? 0, 'Bitte die tatsächlich gehandelte Menge angeben.')
+    }
+    t.openedAt = historicalStart
+  } else if (t.status !== 'aktiv') throw new Error('Nur aktive Trades können abgeschlossen werden.')
   const checkOut = data.mood ? moodForKind(t.tradeKind, data.mood, 'exit') : null
-  // Die bewusste Verlustannahme gilt in BEIDEN Wegen. Sie ist kein
-  // Formular-Ballast, sondern der Douglas-Kern beim Ausstieg — ein schneller
-  // Trade darf sie so wenig überspringen wie den Stop.
-  // Ohne Ausstiegskurs lässt sich der P&L nicht berechnen. Früher wurde an
-  // dieser Stelle stillschweigend ein Betrag unterstellt — jetzt wird gefragt.
-  if (!(typeof data.actualExitPrice === 'number' && Number.isFinite(data.actualExitPrice) && data.actualExitPrice > 0)) {
-    throw new Error(
-      'Bitte den tatsächlichen Ausstiegskurs eintragen — ohne ihn lässt sich Gewinn oder Verlust nicht berechnen.',
-    )
+  if (data.tradeNet != null && (!Number.isFinite(data.tradeNet) || !t.accountCurrency)) {
+    throw new Error('Nettoergebnis und Depotwährung prüfen.')
+  }
+  if (data.actualExitPrice == null ? data.tradeNet == null :
+      !Number.isFinite(data.actualExitPrice) || data.actualExitPrice <= 0) {
+    throw new Error('Bitte einen gültigen Ausstiegskurs oder das Nettoergebnis angeben.')
   }
 
   // Die Handelsart steht am Depot und wird beim Abschluss NICHT mehr geändert
@@ -837,6 +842,9 @@ export async function closeTradeForUser(
   const events = await loadTradeEvents(userId, id)
   const settle = settlePosition(t, eventsBeforeAction(events))
   const openedEvent = events.find((e) => e.type === 'eroeffnet')
+  if (historicalStart && events.some(e => ['eroeffnet','nachkauf','teilverkauf','geschlossen'].includes(e.type))) {
+    throw new Error('Es liegen bereits Ausführungen vor.')
+  }
   const remaining = events.length ? settle.openQty : (t.positionSize ?? 0)
   if (data.quantity !== undefined && Math.abs(data.quantity - remaining) > 1e-8) throw new Error('Abschlussmenge passt nicht zur offenen Restposition. Spätere Ausführungen prüfen.')
   if (!(remaining > 0)) throw new Error('Keine offene Restposition zum Abschließen.')
@@ -894,7 +902,8 @@ export async function closeTradeForUser(
         price: data.actualExitPrice ?? null,
         fee: frozenFeeExit,
         note: data.note ?? 'Ausführung: Position geschlossen',
-        payload: JSON.stringify({ source: eventSource() }),
+        payload: JSON.stringify({ source: eventSource(), ...(data.tradeNet == null ? {} :
+          { tradeNet: data.tradeNet, netCurrency: t.accountCurrency }) }),
       })
       .returning({ id: tradeEvent.id })
 

@@ -1,3 +1,4 @@
+import { closingNet } from './closing-result'
 // Reine Logik über das Event-Log eines Trades (Etappe 6): Teilverkäufe,
 // Nachkäufe, Stop-/Ziel-Verschiebungen. Bewusst OHNE 'use server', ohne DB und
 // ohne Auth — dadurch direkt testbar (`lib/trade-events.test.ts`). Die Server
@@ -200,6 +201,17 @@ export function settlePosition(t: TradeRow, events: TradeEventRow[]): PositionSe
   if (entryFeeTreatments.size > 1 || settlementCurrencies.size > 1) moneyComplete = false
   // No realized amount without an exit; unknown foreign metadata remains open.
   if (!entryFeeTreatments.size && realizedRate === null) moneyComplete = false
+  // A stated total covers the entire trade including partial exits and all fees.
+  const closing = sorted.find(e => e.type === 'geschlossen')
+  const net = closing && t.accountCurrency ? closingNet(closing.payload, t.accountCurrency) : null
+  if (net !== null && Math.abs(openQty) <= EPS && totalEntered > 0) {
+    return {
+      moneyComplete: true, openQty, avgEntry, totalEntered, totalExited, entryFees,
+      realizedGross: NaN, realizedExitFees, realizedNet: net, totalNet: net, plannedRiskMoney,
+      realizedR: plannedRiskMoney > EPS ? net / plannedRiskMoney : NaN,
+      isFullyClosed: true, hasEvents: true,
+    }
+  }
   const realizedNet = moneyComplete ? settledNet : NaN
   const totalNet = moneyComplete ? settledNet - (entryFeeTreatments.has('included') ? 0 : entryFees) : NaN
   const realizedR = moneyComplete && plannedRiskMoney > EPS ? realizedGross / plannedRiskMoney : NaN

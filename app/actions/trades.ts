@@ -15,6 +15,7 @@ import { createTradeForUser } from '@/lib/create-trade-service'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { activateTradeForUser, updateTradePlanForUser, closeTradeForUser, partialCloseForUser, addToPositionForUser, executeTargetForUser } from '@/lib/trade-position-service'
+import { recordCompletedTradeForUser } from '@/lib/record-completed-trade'
 import { withManualTrade } from '@/lib/manual-trade'
 import { trade, tradeEvent, tradeTarget, assessment } from '@/lib/db/schema'
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
@@ -847,7 +848,13 @@ export async function saveTradePlan(...args: Parameters<typeof updateTradePlanFo
   }
 }
 
-export async function closeTrade(...args: Parameters<typeof closeTradeForUser> extends [string, ...infer A] ? A : never) {
+export async function recordCompletedTrade(id: number, version: number, start: string,
+  data: Parameters<typeof closeTradeForUser>[2]) {
+  const userId = await getUserId()
+  return recordCompletedTradeForUser(userId, id, version, start, data)
+}
+
+export async function closeTrade(...args: [number, Parameters<typeof closeTradeForUser>[2]]) {
   const userId = await getUserId()
   return withManualTrade(userId, args[0], () => withEventContext(args[1].at ? actualTime(args[1].at) : new Date(), {kind: 'user_statement', capturedAt: new Date().toISOString(), confirmedByUser: true}, undefined, () => closeTradeForUser(userId, ...args)))
 }

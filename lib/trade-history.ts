@@ -1,3 +1,4 @@
+import { closingNet } from './closing-result'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { TradeEventRow } from './trade-events'
 import { ApiError, onlyKeys } from './assistant-api'
@@ -34,7 +35,8 @@ export function validateEventSequence(events: readonly TradeEventRow[]): void {
     if (!['eroeffnet','nachkauf','teilverkauf','geschlossen'].includes(e.type)) continue
     if (closed) throw new ApiError(409, 'Ausführung nach einem vollständigen Abschluss. Spätere Ereignisse zuerst klären.')
     if (!(typeof e.quantity === 'number' && Number.isFinite(e.quantity) && e.quantity > 0) ||
-        !(typeof e.price === 'number' && Number.isFinite(e.price) && e.price > 0)) throw new ApiError(409, 'Historische Ausführungsmenge oder Kurs fehlt. Vor der Änderung klären.')
+        (!(typeof e.price === 'number' && Number.isFinite(e.price) && e.price > 0) &&
+          !(e.type === 'geschlossen' && e.price == null && closingNet(e.payload) !== null))) throw new ApiError(409, 'Historische Ausführungsmenge oder Kurs fehlt. Vor der Änderung klären.')
     if (e.type === 'eroeffnet') {
       if (opened) throw new ApiError(409, 'Mehrere Eröffnungen widersprechen sich.')
       opened = true; qty = e.quantity

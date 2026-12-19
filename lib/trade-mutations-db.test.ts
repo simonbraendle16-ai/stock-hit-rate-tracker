@@ -16,7 +16,10 @@ import { mutateTrade,performTradeAction,reviseExecution,saveTradeReview,patchPla
 import { pendingReview } from './trade-review-state'
 import { settlePosition } from './trade-events'
 import { planningSnapshot } from './plan-context'
-import { activateTradeForUser } from './trade-position-service'
+import { recordCompletedTradeForUser } from './record-completed-trade'
+import { tradeNetPnl } from './trade-stats'
+import { parseNet } from './closing-result'
+import { closeTradeForUser, activateTradeForUser } from './trade-position-service'
 
 let pg:PGlite,tradeId:number,version:number,base:number,source:Record<string,unknown>
 const dialect=new PgDialect()
@@ -202,4 +205,45 @@ describe('shared position actions, history and review on PostgreSQL',()=>{
     const snap=planningSnapshot({direction:'long',entryPrice:100,stopLoss:90,takeProfit:120,positionSize:10})
     expect(snap.targets).toBeNull();expect(snap.gaps).toContain('Zielstaffel nicht geladen')
   })
+})
+
+it.each([[125.50,'gewinn'],[-40,'verlust'],[0,'breakeven']] as const)('books a completed trade with net %s',async (net,result)=>{
+  const start = new Date(base-86400000).toISOString(), at = new Date(base).toISOString()
+  await recordCompletedTradeForUser('isolated',tradeId,version,start,{at,tradeNet:net,feeExit:3})
+  const [row] = await state.database!.select().from(schema.trade)
+  expect(row.status).toBe('abgeschlossen')
+  expect(row.openedAt?.toISOString()).toBe(start)
+  expect(row.closedAt?.toISOString()).toBe(at)
+  expect(row.actualExitPrice).toBeNull()
+  expect(row.result).toBe(result)
+  expect(tradeNetPnl(row,await events())).toBe(net)
+  await expect(recordCompletedTradeForUser('isolated',tradeId,version,start,{at,tradeNet:net})).rejects.toThrow()
+  expect(await events()).toHaveLength(2)
+})
+it('rejects reversed dates and unauthorized entries, accepts price-only history',async()=>{
+  const start=new Date(base-60000).toISOString(), at=new Date(base).toISOString()
+  await expect(recordCompletedTradeForUser('isolated',tradeId,version,at,{at:start,tradeNet:2})).rejects.toThrow()
+  await expect(recordCompletedTradeForUser('other',tradeId,version,start,{at,tradeNet:2})).rejects.toThrow()
+  expect(await events()).toHaveLength(0)
+  await recordCompletedTradeForUser('isolated',tradeId,version,start,{at,actualExitPrice:103})
+  const [row]=await state.database!.select().from(schema.trade)
+  expect(tradeNetPnl(row,await events())).toBe(30)
+})
+it('accepts a signed total after partial exits without adding proceeds or deducting fees twice',async()=>{
+  await action('activate',{price:100,quantity:10})
+  await action('partialClose',{price:120,quantity:3},1000)
+  await closeTradeForUser('isolated',tradeId,{actualExitPrice:110,feeExit:5,tradeNet:parseNet('-12,50')})
+  const [row]=await state.database!.select().from(schema.trade)
+  expect(row.result).toBe('verlust')
+  expect(tradeNetPnl(row,await events())).toBe(-12.5)
+  expect(parseNet('+125,50')).toBe(125.5)
+  expect(parseNet('')).toBeNull()
+  expect(parseNet('12x')).toBeNaN()
+})
+
+it('records the actual quantity if the original plan omitted it',async()=>{
+  const [row]=await state.database!.update(schema.trade).set({positionSize:null}).returning()
+  const at=new Date(base).toISOString()
+  await recordCompletedTradeForUser('isolated',tradeId,row.version,at,{at,quantity:3,tradeNet:10})
+  expect((await events()).map(e=>e.quantity)).toEqual([3,3])
 })
