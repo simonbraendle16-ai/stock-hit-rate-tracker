@@ -27,7 +27,7 @@ import {
 } from '@/components/target-stages'
 import { PaperBadge } from '@/components/paper-badge'
 import type { PortfolioOption } from '@/lib/portfolio-scope'
-import { PRE_TRADE_QUESTIONS, type PreTradeAnswer } from '@/lib/pre-trade-questions'
+import { finalAnswers, finalQuestions, type PreTradeAnswer } from '@/lib/pre-trade-questions'
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -50,7 +50,6 @@ import type { ContractSpec } from '@/lib/contract-specs'
 import { currencySymbol, formatMoney } from '@/lib/format'
 import { resolveMoneyCurrency } from '@/lib/money-currency'
 
-const finalQuestions = PRE_TRADE_QUESTIONS.filter(q => q.key === 'emotions' || q.key === 'responsibility')
 
 const num = (n: number, d = 4) =>
   n.toLocaleString('de-DE', { maximumFractionDigits: d })
@@ -85,11 +84,16 @@ export function TradeForm({
 }) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
-  const [reflection, setReflection] = useState<PreTradeAnswer[]>([])
-  const [finalStep, setFinalStep] = useState(false)
-  const complete = finalQuestions.every(q => reflection.some(a => a.key === q.key))
-  function changeStep(final: boolean) {
-    setFinalStep(final)
+  const [reflection, setReflection] = useState<Record<string, string>>({})
+  const [step, setStep] = useState(0)
+  const current = finalQuestions[step - 1]
+  const finalStep = step > 0
+  const answer = current ? reflection[current.key] ?? '' : ''
+  function updateAnswer(value: string) {
+    setReflection(previous => ({ ...previous, [current.key]: value }))
+  }
+  function changeStep(next: number) {
+    setStep(next)
     requestAnimationFrame(() => {
       const heading = document.getElementById('trade-step')
       heading?.focus({ preventScroll: true })
@@ -349,11 +353,12 @@ export function TradeForm({
       return
     }
     if (loading) return
-    if (!finalStep) {
-      changeStep(true)
+    if (finalStep && !answer.trim()) return
+    if (step < finalQuestions.length) {
+      changeStep(step + 1)
       return
     }
-    if (complete) void submitTrade(reflection)
+    void submitTrade(finalAnswers(reflection))
   }
 
   const submitTrade = async (answers: PreTradeAnswer[]) => {
@@ -845,44 +850,40 @@ export function TradeForm({
       </FormSection>
 
       </>}
-      {finalStep && <FormSection icon={Shield} title="Finale Fragen" hint="Beantworte beide Fragen. Ja und Nein sind möglich.">
-        <div className="grid gap-3 md:grid-cols-2">
-          {finalQuestions.map(q => (
-            <Field key={q.key} label={q.question}>
-              <select className={selectCls} disabled={loading}
-                value={reflection.find(a => a.key === q.key)?.answer ?? ''}
-                onChange={event => {
-                  const answer = event.target.value
-                  setReflection(current => {
-                    const rest = current.filter(a => a.key !== q.key)
-                    if (answer !== 'ja' && answer !== 'nein') return rest
-                    return [...rest, { ...q, answer, note: '' }]
-                  })
-                }}>
-                <option value="">Bitte auswählen</option>
-                <option value="ja">Ja</option>
-                <option value="nein">Nein</option>
-              </select>
-            </Field>
-          ))}
-        </div>
+      {finalStep && <FormSection key={current.key} icon={Shield} title={'Frage ' + step + ' von ' + finalQuestions.length}>
+        <progress className="w-full accent-primary" aria-label="Fragenfortschritt" value={step} max={finalQuestions.length} />
+        <p id="reflection-question" className="text-lg font-medium" aria-live="polite">{current.question}</p>
+        {current.text ? (
+          <textarea aria-labelledby="reflection-question" className="input-ocean w-full rounded-lg p-3"
+            rows={4} maxLength={4000} value={answer} disabled={loading}
+            onChange={event => updateAnswer(event.target.value)} />
+        ) : (
+          <div className="grid grid-cols-2 gap-3" role="group" aria-labelledby="reflection-question">
+            {['ja', 'nein'].map(value => (
+              <Button key={value} type="button" disabled={loading} aria-pressed={answer === value}
+                variant={answer === value ? 'default' : 'outline'} onClick={() => updateAnswer(value)}>
+                {value === 'ja' ? 'Ja' : 'Nein'}
+              </Button>
+            ))}
+          </div>
+        )}
       </FormSection>}
 
       <div className="flex flex-col gap-3 pt-1 sm:flex-row">
         <Button
           type="submit"
-          disabled={loading || instrumentStatus !== 'ready' || !conversion.value || fxBusy || (finalStep && !complete)}
+          disabled={loading || instrumentStatus !== 'ready' || !conversion.value || fxBusy || (finalStep && !answer.trim())}
           className="btn-teal-glow h-11 flex-1 font-mono text-sm font-bold tracking-wider"
         >
           {loading
             ? 'WIRD GESPEICHERT…'
-            : finalStep ? 'Trade anlegen' : 'Weiter zu den finalen Fragen'}
+            : step === finalQuestions.length ? 'Trade anlegen' : finalStep ? 'Weiter' : 'Weiter zu den finalen Fragen'}
         </Button>
         <Button
           type="button"
           variant="outline"
           disabled={loading}
-          onClick={() => finalStep ? changeStep(false) : router.back()}
+          onClick={() => finalStep ? changeStep(step - 1) : router.back()}
           className="h-11 px-6 font-mono text-sm"
         >
           {finalStep ? 'Zurück' : 'Abbrechen'}
