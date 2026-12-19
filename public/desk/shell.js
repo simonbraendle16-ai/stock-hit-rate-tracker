@@ -71,18 +71,8 @@ function go(i){
 }
 $('#depot').onclick=()=>parent.location.assign('/settings')
 $('#search').onclick=()=>{
- display('Suche','<input type="search" aria-label="Suche" autocomplete="off"><div id="found"></div>')
- const input=content.querySelector('input')
- input.oninput=()=>{
-  $('#found').replaceChildren()
-  names.forEach((name,i)=>{
-   if(!name.toLowerCase().includes(input.value.toLowerCase()))return
-   const b=document.createElement('button')
-   b.className='result';b.textContent=name;b.onclick=()=>go(i)
-   $('#found').append(b)
-  })
- }
- input.focus();input.oninput()
+ display('Suche','')
+ window.deskSearch(content,names,i=>(path=>window.parent.location.assign(path))(routes[i]),path=>window.parent.location.assign(path),[])
 }
 updateSide();applyTheme();nav()
 const wait=setTimeout(()=>{$('#loader').hidden=false},320)

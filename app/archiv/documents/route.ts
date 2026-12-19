@@ -7,12 +7,20 @@ type RecordRow = {
   subtitle:string, body:string|null, related:string|null
 }
 
-export async function GET(){
+export function GET(){ return documents() }
+
+export async function POST(request:Request){
+  const q:unknown = await request.json().catch(()=>null)
+  if(typeof q !== 'string' || !q.trim() || q.length > 120) return new Response(null,{status:400})
+  return documents(q.trim())
+}
+
+async function documents(query?:string){
   const session=await auth.api.getSession({headers:await headers()})
   if(!session?.user)return new Response(null,{status:401})
   try{
     // Only personal documents. No market data or external image requests.
-    const {rows}=await pool.query<RecordRow>(`
+    const source=`
       SELECT 'j'||j.id AS id,1 AS kind,
         to_char(j."occurredAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD') AS date,
         to_char(j."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD') AS recorded,
@@ -37,7 +45,17 @@ export async function GET(){
       WHERE t."userId"=$1 AND (t.status='abgeschlossen' OR EXISTS (
         SELECT 1 FROM desk_trade_archive a WHERE a.owner_id=$1 AND a.trade_id=t.id
       ))
-    `,[session.user.id])
+    `
+    if(query){
+      const {rows}=await pool.query(`
+        SELECT id,kind,title,coalesce(nullif(date,''),recorded) AS day
+        FROM (${source}) docs
+        WHERE strpos(lower(concat_ws(' ',symbol,title,subtitle,body,date,recorded)),lower($2))>0
+        ORDER BY day DESC,id LIMIT 31
+      `,[session.user.id,query])
+      return Response.json(rows,{headers:{'Cache-Control':'private, no-store'}})
+    }
+    const {rows}=await pool.query<RecordRow>(source,[session.user.id])
     const links=new Map<string,string[]>()
     for(const row of rows)links.set(row.id,[])
     for(const row of rows){

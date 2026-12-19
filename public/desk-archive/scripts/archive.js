@@ -146,3 +146,5 @@ window.deskTarget=({key,q})=>{
 }
 render()
 
+
+if(location.hash)window.deskTarget({key:location.hash.slice(1)})

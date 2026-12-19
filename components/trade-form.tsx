@@ -1,5 +1,4 @@
 'use client'
-import { formatWaveDegree } from "@/lib/wave-degree-labels";
 
 import type React from 'react'
 import { formNumber } from '@/lib/form-number'
@@ -9,7 +8,6 @@ import { useEffect, useMemo, useState } from 'react'
 import type { PlanFxSnapshot } from '@/lib/fx-reference'
 import { useRouter } from 'next/navigation'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import {
   ChoiceButton,
@@ -21,7 +19,6 @@ import {
 } from '@/components/form-frame'
 import { createTrade, type TradeInput } from '@/app/actions/trades'
 import { manualPositionSize, updateSizeForm } from '@/lib/trade-form-size'
-import { SetupTagsInput } from '@/components/setup-tags-input'
 import {
   TargetStages,
   checkTargets,
@@ -32,7 +29,7 @@ import { PaperBadge } from '@/components/paper-badge'
 import type { PortfolioOption } from '@/lib/portfolio-scope'
 import { emptyPlanContext } from '@/lib/plan-context'
 import { PlanContextFields } from '@/components/plan-context-fields'
-import type { PreTradeAnswer } from '@/lib/pre-trade-questions'
+import { PRE_TRADE_QUESTIONS, type PreTradeAnswer } from '@/lib/pre-trade-questions'
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -76,19 +73,6 @@ const markets = [
   ['sonstiges', 'Sonstiges'],
 ] as const
 
-// deutsche Wellengrad-Notation (Frost & Prechter)
-const waveDegrees = [
-  'GrandSupercycle',
-  'Supercycle',
-  'Zyklus',
-  'Primär',
-  'Intermediär',
-  'Minor',
-  'Minute',
-  'Minuette',
-  'Subminuette',
-]
-
 /** Einheitliche Feldhöhe im ganzen Formular. */
 const inputCls = 'input-ocean h-11 font-mono'
 const selectCls = 'input-ocean h-11 w-full rounded-lg px-2.5 font-mono text-sm'
@@ -109,7 +93,7 @@ export function TradeForm({
 }) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
-  const [setupTags, setSetupTags] = useState<string[]>([])
+  const [reflection, setReflection] = useState<PreTradeAnswer[]>([])
   const [planContext, setPlanContext] = useState(emptyPlanContext)
   const [spec, setSpec] = useState<ContractSpec | null>(null)
   const [instrumentStatus, setInstrumentStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
@@ -147,8 +131,6 @@ export function TradeForm({
     entryPrice: '',
     stopLoss: '',
     takeProfit: '',
-    elliottWaveCount: '',
-    waveDegree: '',
     elliottInvalidation: '',
     market: 'aktien',
     positionSize: '',
@@ -159,8 +141,6 @@ export function TradeForm({
     feeExit: String(defaultFeeExit),
     takeProfitPct: '100',
     broker: '',
-    strategy: '',
-    notes: '',
   })
 
   const set = (k: keyof typeof form, v: string) => {
@@ -342,9 +322,6 @@ export function TradeForm({
     return { riskEur, pct, over: pct > maxRiskPct }
   }, [stopLoss, kontrakt, conversion, startCapital, maxRiskPct])
 
-  // Schritt 1: Pflichtfelder prüfen. Auf dem vollen Weg öffnet das den
-  // Fragen-Dialog; der schnelle Trade legt direkt an — genau das ist sein Zweck.
-  //
   // Ticker, Einstieg und Stop werden in BEIDEN Wegen verlangt: ohne Stop gibt es
   // kein vordefiniertes Risiko, und dann wäre es kein schneller Trade, sondern
   // gar kein Plan.
@@ -381,7 +358,7 @@ export function TradeForm({
       toast.error(zielCheck.error)
       return
     }
-    void submitTrade([])
+    void submitTrade(quick ? [] : reflection)
   }
 
   // Schritt 2: Trade anlegen — mit den Antworten des vollen Wegs oder ohne.
@@ -419,11 +396,6 @@ export function TradeForm({
         // schickte man den vollen Plan, läge es doppelt vor.
         targets: parseTargetDrafts(targets),
         broker: quick ? null : form.broker || null,
-        strategy: quick ? null : form.strategy || null,
-        setupTags: quick ? [] : setupTags,
-        notes: quick ? null : form.notes || null,
-        elliottWaveCount: quick ? null : form.elliottWaveCount || null,
-        waveDegree: quick ? null : form.waveDegree || null,
         elliottInvalidation:
           !quick && form.elliottInvalidation ? formNumber(form.elliottInvalidation) : null,
         // Das Depot geht mit, die Handelsart NICHT: Der Server leitet sie daraus
@@ -493,9 +465,7 @@ export function TradeForm({
         )}
       </FormSection>
 
-      {!quick && <FormSection icon={Shield} title="Konkrete Planprüfung" hint="Vorhandene Angaben übernehmen; nur Lücken ergänzen.">
-        <PlanContextFields value={planContext} onChange={setPlanContext} disabled={loading} />
-      </FormSection>}
+
 
       {/* Der Plan selbst: Handelsart, Instrument, Richtung, Kurse */}
       <FormSection
@@ -934,61 +904,10 @@ export function TradeForm({
           </div>
         </FormSection>
 
-      {/* Elliott-Block — die Zählung ist Arbeit am Chart, nicht am Ticket. */}
-      {!quick && (
-      <FormSection
-        icon={Waves}
-        title="Elliott-Wellen"
-        hint="Wo im Zyklus steht der Markt — und ab wo ist diese Lesart hinfällig?"
-        delay="rise-in-3"
-      >
-        <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-3">
-          <Field label="Wellengrad">
-            <select
-              value={form.waveDegree}
-              onChange={(e) => set('waveDegree', e.target.value)}
-              className={selectCls}
-            >
-              <option value="">– wählen –</option>
-              {waveDegrees.map((d) => (
-                <option key={d} value={d}>
-                  {formatWaveDegree(d)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Wellenzählung (optional ergänzend)">
-            <Input
-              value={form.elliottWaveCount}
-              onChange={(e) => set('elliottWaveCount', e.target.value)}
-              placeholder="z. B. Welle 3 von (3)"
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Invalidierung des erwarteten Verlaufs" tone="warning">
-            <Input
-              type="text"
-              inputMode="decimal"
-              step="any"
-              value={form.elliottInvalidation}
-              onChange={(e) => set('elliottInvalidation', e.target.value)}
-              placeholder="Analyse ungültig ab…"
-              className={inputCls}
-            />
-          </Field>
-        </div>
-      </FormSection>
-      )}
-
       {/* Ausführung und Einordnung */}
       <FormSection
         icon={NotebookPen}
-        title={quick ? 'Ausführung' : 'Ausführung und Einordnung'}
-        hint={
-          quick
-            ? 'Der Markt bestimmt die Kursquelle des Charts.'
-            : 'Wo der Trade läuft — und woran du ihn später wiedererkennst.'
-        }
+        title="Ausführung"
         delay="rise-in-4"
       >
         <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-3">
@@ -1039,41 +958,39 @@ export function TradeForm({
           )}
         </div>
 
-        {/* Setup (auswertbar) / Begründung (Freitext) / Notizen — die
-            Einordnungs-Schicht. Sie ist der eigentliche Unterschied der beiden
-            Wege und entfällt beim schnellen Trade vollständig. Setup-Tags lassen
-            sich später jederzeit nachtragen (`updateTradeSetupTags`). */}
         {!quick && (
-          <>
-            <SetupTagsInput
-              value={setupTags}
-              onChange={setSetupTags}
-              freetext={form.strategy}
-              disabled={loading}
-            />
-            <Field label="Begründung / Strategie">
-              <Textarea
-                value={form.strategy}
-                onChange={(e) => set('strategy', e.target.value)}
-                placeholder="Warum dieser Trade? Welche Bedingungen müssen erfüllt sein?"
-                className="input-ocean min-h-24 font-mono text-sm"
-              />
-            </Field>
-            <Field label="Notizen">
-              <Textarea
-                value={form.notes}
-                onChange={(e) => set('notes', e.target.value)}
-                placeholder="Marktbedingungen, News, Gedanken…"
-                className="input-ocean min-h-20 font-mono text-sm"
-              />
-            </Field>
-          </>
+          <Field label="Invalidierung des erwarteten Verlaufs" tone="warning">
+            <Input type="text" inputMode="decimal" value={form.elliottInvalidation}
+              onChange={e => set('elliottInvalidation', e.target.value)}
+              placeholder="Analyse ungültig ab …" className={inputCls} />
+          </Field>
         )}
       </FormSection>
 
-      {/* Auf dem Handy untereinander: „WEITER ZUR FINALEN ENTSCHEIDUNG" neben
-          „ABBRECHEN" braucht mehr Platz als ein 390er Display hergibt — die
-          Zeile schob die Seite nach rechts. Der Hauptknopf steht oben. */}
+      {!quick && <FormSection icon={Shield} title="Plan und Reflexion">
+        <PlanContextFields value={planContext} onChange={setPlanContext} disabled={loading} compact />
+        <div className="grid gap-3 md:grid-cols-2">
+          {PRE_TRADE_QUESTIONS.filter(q => q.key === 'emotions' || q.key === 'responsibility').map(q => (
+            <Field key={q.key} label={q.question}>
+              <select className={selectCls} disabled={loading}
+                value={reflection.find(a => a.key === q.key)?.answer ?? ''}
+                onChange={event => {
+                  const answer = event.target.value
+                  setReflection(current => {
+                    const rest = current.filter(a => a.key !== q.key)
+                    if (answer !== 'ja' && answer !== 'nein') return rest
+                    return [...rest, { ...q, answer, note: '' }]
+                  })
+                }}>
+                <option value="">Offen lassen</option>
+                <option value="ja">Ja</option>
+                <option value="nein">Nein</option>
+              </select>
+            </Field>
+          ))}
+        </div>
+      </FormSection>}
+
       <div className="flex flex-col gap-3 pt-1 sm:flex-row">
         <Button
           type="submit"

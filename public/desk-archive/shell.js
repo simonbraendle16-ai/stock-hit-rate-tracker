@@ -74,10 +74,8 @@ $('#brand').onclick=()=>visit('/')
 $('#profile').onclick=()=>visit('/settings')
 $('#depot').onclick=()=>display('Alle Depots','<p>Das Archiv enthält deine eigenen Dokumente aus allen Depots.</p>')
 $('#search').onclick=()=>{
- if(narrow.matches)side(true)
- const field=frame?.contentDocument?.querySelector('#query')
- field?.scrollIntoView({block:'center'})
- field?.focus()
+ display('Suche','')
+ window.deskSearch(content,names,i=>(visit)(routes[i]),visit,[])
 }
 async function load(){
  let docs=[]
@@ -91,7 +89,7 @@ async function load(){
   go:(_,target)=>{if(target.key?.startsWith('/journal/'))visit(target.key)}})
  frame=document.createElement('iframe')
  frame.title='Archiv'
- frame.src='view.html'
+ frame.src='view.html'+location.hash
  $('#stage').append(frame)
 }
 load()

@@ -38,7 +38,7 @@ export const TRADE_KIND_BADGE: Record<TradeKind, string> = {
 
 export const TRADE_KIND_HINT: Record<TradeKind, string> = {
   langfristig:
-    'Der volle Weg: konkrete Planprüfung, Elliott-Zählung, Setup und Begründung.',
+    'Prüfe deinen Plan und dein Risiko. Am Ende kannst du zwei Reflexionsfragen beantworten.',
   schnell:
     'Nur das Nötigste: Ticker, Richtung, Einstieg und Stop. Die ausführliche Planprüfung entfällt bewusst.',
 }

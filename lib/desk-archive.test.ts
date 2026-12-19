@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { expect,test,vi } from 'vitest'
-import { GET } from '@/app/archiv/documents/route'
+import { GET, POST } from '@/app/archiv/documents/route'
 import { NextRequest } from 'next/server'
 import { GET as archived, PATCH } from '@/app/api/assistant/v1/trades/archive/route'
 vi.mock('@/lib/assistant-api',()=>({
@@ -17,6 +17,8 @@ vi.mock('@/lib/db',()=>({pool:{query:(q:string,p:unknown[])=>db.query(q,p)}}))
 test('private document archive separates owners, links and fallback dates',async()=>{
   try{
     expect((await GET()).status).toBe(401)
+    const search=(q:string)=>POST(new Request('https://test.invalid/',{method:'POST',body:JSON.stringify(q)}))
+    expect((await search('X')).status).toBe(401)
     user='a'
     expect((await GET()).status).toBe(503)
     await db.exec(`
@@ -37,6 +39,13 @@ test('private document archive separates owners, links and fallback dates',async
       INSERT INTO journal_entry VALUES(126,'b',2,'2026-03-01','2026-03-01','private','user_note',null,null,null,null);
     `)
     await db.exec(readFileSync('drizzle/0062_desk_trade_archive.sql','utf8'))
+    expect(await (await search('private')).json()).toEqual([])
+    expect(await (await search('old')).json()).toEqual([expect.objectContaining({id:'t1'})])
+    expect(await (await search('Entry')).json()).toHaveLength(31)
+    user='b'
+    expect(await (await search('old')).json()).toEqual([])
+    expect(await (await search('X')).json()).toEqual([expect.objectContaining({id:'j126'}),expect.objectContaining({id:'t2'})])
+    user='a'
     const response=await GET()
     expect(response.headers.get('cache-control')).toContain('no-store')
     const docs=await response.json()

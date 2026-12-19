@@ -124,32 +124,8 @@ $('#links').onclick=e=>{
 }
 
 $('#search').onclick=()=>{
-  display('Suche')
-  const input=document.createElement('input')
-  input.type='search';input.placeholder='Bereich oder Abschnitt finden';input.setAttribute('aria-label','Bereiche durchsuchen')
-  content.append(input)
-  const found=textLine('','div');found.id='found'
-  const entries=[...names.map((label,i)=>({label,i})),
-    {label:'Aktivität',i:0,anchor:'activity'},{label:'Monatsrückblick',i:0,anchor:'banner'}]
-  const normalize=s=>s.toLocaleLowerCase('de').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
-  function filter(){
-    found.replaceChildren()
-    const q=normalize(input.value)
-    for(const {label,i,anchor} of entries){
-      if(!normalize(label).includes(q))continue
-      const btn=document.createElement('button')
-      btn.className='result';btn.textContent=label;btn.onclick=()=>go(i,anchor)
-      found.append(btn)
-    }
-    if(!found.children.length)found.textContent='Kein passender Bereich.'
-  }
-  input.oninput=filter
-  input.onkeydown=e=>{
-    if(e.key!=='Enter'||e.isComposing)return
-    e.preventDefault()
-    found.querySelector('button')?.click()
-  }
-  filter();input.focus()
+ display('Suche','')
+ window.deskSearch(content,names,go,path=>window.parent.location.assign(path),[['Aktivität',()=>go(0,'activity')],['Monatsrückblick',()=>go(0,'banner')]])
 }
 document.addEventListener('keydown',e=>{
   if(panel.open||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented)return
