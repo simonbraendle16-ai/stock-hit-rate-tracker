@@ -22,6 +22,9 @@ export function ImportedExecutionCard({t}:{t:TradeRow}) {
         <div><dt className="text-muted-foreground">Provision</dt><dd>{formatMoney(e.commission!,e.currency)}</dd></div>
         <div><dt className="text-muted-foreground">Swap</dt><dd>{formatMoney(e.swap!,e.currency)}</dd></div></>}
     </dl>
+    {e.fills && <details><summary>{e.fills.length} Ausführungen · Durchschnittskurse</summary>
+      {e.fills.map(f=><p key={f.id}>{date(f.at)} · {f.side} {f.units} × {f.price}</p>)}
+    </details>}
     <p className="text-xs text-muted-foreground">Brokerbeleg · Ursprünglicher Plan und Anfangsrisiko nicht erfasst; R-Auswertung offen.</p>
   </section>
 }

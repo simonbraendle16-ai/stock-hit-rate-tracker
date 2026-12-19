@@ -7,3 +7,8 @@ test('E8 reports are separate from net, units are not lots',()=>{
  for(const patch of [{net:1},{volumeLots:1},{units:0},{closeTime:null},{commission:0}])expect(()=>normalizeExecutionImport({...b,execution:{...e,...patch}})).toThrow()
  expect(()=>normalizeExecutionImport({...b,portfolioId:16})).toThrow()
 })
+test('multiple exits preserve individual fills and reject altered totals',()=>{
+ const fills=[{id:'a',at:e.openTime,side:'BUY',units:1,price:1,pnl:null},{id:'c',at:'2026-01-01T04:00:00Z',side:'SELL',units:0.5,price:1,pnl:0},{id:'b',at:e.closeTime,side:'SELL',units:0.5,price:3,pnl:1}]
+ expect(normalizeExecutionImport({...b,execution:{...e,fills}}).execution.fills).toEqual(fills)
+ expect(()=>normalizeExecutionImport({...b,execution:{...e,fills,closePrice:4}})).toThrow()
+})
