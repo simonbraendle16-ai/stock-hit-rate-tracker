@@ -181,7 +181,7 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <img alt=""  data-later="assets/images/6-3.jpg">
 <div class="kicker">Auswertung</div><h1>Auswertung</h1><p id="count"></p>
 <div class="gallery"><button class="round" id="prev" aria-label="Vorheriges Bild">‹</button><div id="caption" aria-live="polite"></div><button class="round" id="pause" title="Bildwechsel pausieren" aria-label="Bildwechsel pausieren">Ⅱ</button><button class="round" id="next" aria-label="Nächstes Bild">›</button></div></header>
-<div class="controls">
+<div class="controls"><button type="button" style="color:var(--accent);border:1px solid currentColor;border-radius:6px;padding:7px 12px" onclick="window.top.location.assign('/gefuehlszustaende?from=tracking')">Gefühlszustände →</button>
 <select id="account" aria-label="Depot"><option value="all">Alle Depots</option></select>
 <div class="group quick"><button data-m="1">1 Monat</button><button data-m="3">3 Monate</button><button data-m="6">6 Monate</button><button data-m="12">Gesamt</button></div>
 <div class="group"><label>Von <input type="date" id="start" min="2026-01-01" max="2026-12-31" required></label><label>Bis <input type="date" id="end" min="2026-01-01" max="2026-12-31" required></label><button id="clear" title="Alle Depots und das ganze Jahr anzeigen">Zurücksetzen</button></div></div>
