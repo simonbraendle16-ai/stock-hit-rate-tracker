@@ -1,3 +1,4 @@
+import './desk-plan.css'
 import { auth } from '@/lib/auth'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -14,7 +15,7 @@ export default async function NewTradePage() {
   const [settings, kontext] = await Promise.all([getSettings(), getScopeContext()])
 
   return (
-    <div className="desk-entry min-h-svh">
+    <div className="trade-plan desk-entry min-h-svh">
       <CockpitHeader userLabel={session.user.name || session.user.email} />
       <main id="cockpit-content" tabIndex={-1} className="mx-auto max-w-3xl px-3 py-4 sm:px-6 sm:py-5 [&>form]:space-y-3 [&>form>section]:rounded-2xl [&>form>section]:border-border [&>form>section]:bg-card [&>form>section]:p-3 sm:[&>form>section]:p-4 [&>form>section]:shadow-none [&>form>section>.space-y-4]:space-y-3">
         <div className="mb-4 border-l-2 border-primary pl-3">

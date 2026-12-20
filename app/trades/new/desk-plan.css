@@ -1,0 +1,7 @@
+.trade-plan.desk-entry {background:#020505;color:#f6faf9;--primary:#36ffe5;--card:#081012;--border:#253034;--muted-foreground:#afbec2;color-scheme:dark}
+.trade-plan.desk-entry main{max-width:920px;padding-block:36px}
+.trade-plan.desk-entry main h2{color:var(--primary);font:normal clamp(32px,4vw,48px) Georgia}
+.trade-plan.desk-entry main form>section{padding:clamp(16px,3vw,30px);border:1px solid #253034;background:linear-gradient(115deg,#0b1719,#070a0b);border-radius:18px}
+.trade-plan.desk-entry main :is(input:not([type=checkbox],[type=radio]),textarea,select,[data-slot=select-trigger]){min-height:44px;background:#030809;color:white;border:1px solid #314247;border-radius:10px;font-size:16px;padding:10px}
+.trade-plan.desk-entry main label{color:#afbec2;font-size:14px}
+.trade-plan.desk-entry main button.bg-primary{border-radius:12px;color:#020505}

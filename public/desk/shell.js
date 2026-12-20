@@ -64,6 +64,7 @@ const routes=["/","/daily-sheet","/watchlist","/trades","/analysis","/journal","
 index=Number(document.currentScript.dataset.page)
 window.closedSide=()=>isSidebarClosed()||narrow.matches
 window.activeTheme=()=>theme
+window.changeDeskTheme=key=>{if(Object.hasOwn(themes,key)){theme=key;pref('theme',theme);applyTheme()}}
 window.sessionData=session
 window.bookIcon=icon(5)
 function go(i){
@@ -102,7 +103,7 @@ window.createHeaderLoader=(doc,scenes)=>{
  }
 }
 async function load(){
- const endpoint={2:'/desk-data/watch',3:'/desk-data/trades',4:'/desk-data/waves'+location.search,6:'/desk-data/summary'}[index]
+ const endpoint={2:'/desk-data/watch',3:'/desk-data/positions',4:'/desk-data/waves'+location.search,6:'/desk-data/summary'}[index]
  const quotes=index===2?fetch('/api/sparklines?closes=1',{signal:AbortSignal.timeout(12000)})
   .then(r=>r.ok?r.json():null).catch(()=>null):null
  async function read(url,as){
