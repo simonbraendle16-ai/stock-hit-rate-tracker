@@ -1135,3 +1135,9 @@ export const fibonacciObservation = pgTable('fibonacci_observation', {
  note:text('note').notNull().default(''),version:integer('version').notNull().default(1),
  createdAt:timestamp('createdAt').notNull().defaultNow(),updatedAt:timestamp('updatedAt').notNull().defaultNow(),
 },table=>[index('fibonacci_owner_instrument').on(table.userId,table.stockId,table.observedOn)])
+
+export const watchlistLayout = pgTable('watchlist_layout', {
+  userId: text('userId').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  titles: text('titles').array().notNull().default([]),
+  revision: integer('revision').notNull().default(0),
+})

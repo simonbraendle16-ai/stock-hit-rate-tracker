@@ -113,23 +113,38 @@ async function load(){
  const [html,model]=await Promise.all([read(index+'-content.html','text'),endpoint&&read(endpoint,'json')])
  if(index===2){
   session.watchPending=true
-  function groupRows(sparks){
-   const groups=new Map()
-   for(const s of model){
-   if(!groups.has(s.section))groups.set(s.section,[])
-   const q=sparks[s.id],ok=q?.status==='ok'
-   const info=ok?[s.market,q.approximate?'Näherung':'',new Date(q.quotedAt*1000).toLocaleString('de-DE')].filter(Boolean).join(' · '):s.market
-   groups.get(s.section).push([s.ticker,s.name,ok?q.last.toLocaleString('de-DE'):'—',q?.currency||'',ok?q.changePct:null,info,q?.closes,s.id])
+  let sparks={}
+  const items=Array.isArray(model)?model:model.items
+  const sections=new Map((model.titles||[]).map(title=>[title,[]]))
+  for(const s of items){
+    if(!sections.has(s.section))sections.set(s.section,[])
+    sections.get(s.section).push(s.id)
   }
-   return [...groups]
+  session.layout=[...sections].map(([title,ids])=>({title,ids}))
+  session.revision=model.revision
+  session.editable=!!model.editable
+  function groupRows(){
+    const rows=new Map()
+    for(const s of items){
+      const q=sparks[s.id],ok=q?.status==='ok'
+      const info=ok?[s.market,q.approximate?'Näherung':'',new Date(q.quotedAt*1000).toLocaleString('de-DE')].filter(Boolean).join(' · '):s.market
+      rows.set(s.id,[s.ticker,s.name,ok?q.last.toLocaleString('de-DE'):'—',q?.currency||'',ok?q.changePct:null,info,q?.closes,s.id])
+    }
+    return session.layout.map(g=>[g.title,g.ids.map(id=>rows.get(id))])
   }
-  session.watch=groupRows({})
+  session.acceptLayout=(layout,revision)=>{
+    session.layout=layout
+    session.revision=revision
+    session.watch=groupRows()
+  }
+  session.watch=groupRows()
   quotes.then(result=>{
    session.watchPending=false
    session.watchFailed=!result?.sparks
-   if(result?.sparks)session.watch=groupRows(result.sparks)
+   if(result?.sparks){sparks=result.sparks;session.watch=groupRows()}
    frame?.contentWindow?.refreshWatch?.()
   })
+
  }
  if(index===3){
   const {rows:entries,accounts}=model

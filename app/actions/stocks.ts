@@ -127,6 +127,7 @@ export type StockWithStats = {
   ticker: string
   market: string
   chartUrl: string | null
+  sortOrder?: number
   watchlistSection: string | null
   correct: number
   wrong: number
@@ -195,6 +196,7 @@ export async function getStocksWithStats(): Promise<StockWithStats[]> {
       ticker: s.ticker,
       market: s.market,
       chartUrl: s.chartUrl,
+      sortOrder: s.sortOrder,
       watchlistSection: s.watchlistSection,
       correct: counts.correct,
       wrong: counts.wrong,

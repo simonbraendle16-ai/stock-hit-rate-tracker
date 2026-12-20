@@ -66,6 +66,7 @@ input{width:min(28vw,360px);padding-left:40px}input:focus,select:focus,.tools bu
 .spark{width:min(90%,125px);height:30px;overflow:visible}
 .closed .top{padding-left:60px}
 .badge{font-size:11px;color:#c6d2d3}
+
 </style><style>aside,#toggle,#caption,#counter,.chooser{display:none!important}
 body{--w:clamp(196px,14vw,224px)!important}body.closed{--w:0px!important}html{scrollbar-color:var(--accent) #000;scrollbar-width:thin}*{scrollbar-color:var(--accent) #000;scrollbar-width:thin}
 html body main{margin-left:var(--w);transition:margin .25s}dialog::backdrop{background:#000d!important;backdrop-filter:none!important}
@@ -132,16 +133,51 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
  .mood-legend p,.mood-legend small{display:block;font-size:14px;margin:6px 0;color:#ddd}
 }
 
+
+.top{flex-wrap:wrap}
+#arrange{width:min(410px,94vw);padding:24px;border:1px solid #ffffff36;border-radius:14px;background:#060a0c;color:white}
+#arrange h2{color:var(--a);font-size:21px;margin:0 0 15px}
+#arrange label{display:block;margin:14px 0}
+#arrange [hidden]{display:none}
+#arrange input,#arrange select{display:block;width:100%;margin-top:7px;padding:8px 10px}
+#arrange form>div{display:flex;justify-content:flex-end;gap:14px}
+#submitTab{border:1px solid var(--a);color:var(--a);border-radius:8px;padding:9px 14px}
+#layoutStatus{font-size:14px;color:var(--a);padding:6px 0}
+#layoutStatus:empty{display:none}
+#tabError{color:#ff9797}
+.group,.entry{position:relative}
+.group>button:first-child,.grid{padding-right:49px}
+.group>.moveHandle,.entry>.moveHandle{position:absolute;right:4px;top:3px;width:39px;height:36px;padding:0;display:grid;place-items:center;cursor:grab;color:#c1cece;background:none;font-size:21px}
+.entry>.moveHandle{top:50%;transform:translateY(-50%)}
+.group>.moveHandle:before{display:none}
+.moveHandle:hover,.moveHandle:focus-visible{color:var(--a)!important}
+.dropBefore{box-shadow:inset 0 2px var(--a)}
+.dropAfter{box-shadow:inset 0 -2px var(--a)}
+.dropInside{outline:2px solid var(--a);outline-offset:-2px}
+.emptyTab{padding:11px 18px;font-size:14px;color:#a8b7b7}
+@media(max-width:720px){.top{gap:7px;height:auto;padding-block:20px}.tools{flex-wrap:wrap}.tools input{width:100%}.grid{font-size:12px;padding-left:4px;padding-right:36px;grid-template-columns:24% 34% 23% 0 19%}.grid>*{overflow-wrap:anywhere}.grid>:nth-child(4){visibility:hidden}}
+
 </style>
 <body data-page="2"><button id="toggle" aria-label="Seitenleiste schließen" aria-controls="nav"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M9 3v18"/></svg></button>
 <aside id="nav"><div class="logo"><svg viewBox="0 0 60 64"><path d="M30 2v14m-6-8h12M13 57V34Q13 27 30 16Q47 27 47 34V57M23 57V44Q30 31 37 44V57M4 57V30l8-5M56 57V30l-8-5"/></svg>The Trading Desk</div>
 <a href="Stock-Market.html"><svg viewBox="0 0 24 24"><path d="M2 11L12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg>Startseite</a>
 <a href="#list" aria-current="page" class="active"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Watchlist</a><div class="foot">Leitfarbe<div id="palette" role="group" aria-label="Leitfarbe"><button title="Türkis" data-color="mint" style="--swatch:#36ffe5"></button><button title="Eisblau" data-color="blue" style="--swatch:#65cdff"></button><button title="Violett" data-color="purple" style="--swatch:#bd98ff"></button></div>Lokale Vorschau · Watchlist</div></aside>
-<main id="list"><div class="top"><button class="badge" onclick="window.top.location.assign('/watchlist?manage=1')">Verwalten</button><button class="badge" onclick="window.top.location.assign('/watchlist?add=1')">+ Aktie hinzufügen</button></div>
+<main id="list"><div class="top"><button class="badge" id="newTab" hidden>+ Reiter</button><button class="badge" onclick="window.top.location.assign('/watchlist?manage=1')">Verwalten</button><button class="badge" onclick="window.top.location.assign('/watchlist?add=1')">+ Aktie hinzufügen</button></div>
 <div class="tools"><label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="query" type="search" aria-label="Liste durchsuchen" placeholder="Symbol oder Name suchen"></label>
 <select id="category" aria-label="Kategorie"><option value="">Alle Kategorien</option></select>
 <output id="count"></output><button id="all"></button></div>
 <div class="grid head"><span>Symbol</span><span>Bezeichnung</span><span>Kurs</span><span>Verlauf</span><span>Tag</span></div>
+<div id="layoutStatus" role="status"></div>
+<dialog id="arrange" aria-labelledby="arrangeTitle">
+<form id="arrangeForm">
+<h2 id="arrangeTitle"></h2>
+<label id="labelName">Name des Reiters<input id="tabName" placeholder="LIEBLINGSAKTIEN" maxlength="40"></label>
+<label id="labelTarget">Zielreiter<select id="tabTarget"></select></label>
+<label id="labelPosition">Position<select id="tabPosition"></select></label>
+<p id="tabError" role="alert"></p>
+<div><button type="button" id="removeTab" hidden>Leeren Reiter entfernen</button><button type="button" id="cancelTab">Abbrechen</button><button type="submit" id="submitTab">Speichern</button></div>
+</form>
+</dialog>
 <div id="groups"></div></main><script>
 const $=id=>document.getElementById(id)
 function pref(){}
@@ -172,7 +208,7 @@ function watchStatus(){
  updateStatus.textContent=parent.sessionData.watchPending?'Kursdaten laden …':parent.sessionData.watchFailed?'Kursdaten nicht verfügbar':''
 }
 watchStatus()
-window.refreshWatch=()=>{
+const refreshWatch=()=>{if(drag)return
  const focused=document.activeElement?.dataset?.watchId
  data=parent.sessionData.watch
  render()
@@ -181,7 +217,11 @@ window.refreshWatch=()=>{
 }
 const folded=new Set(JSON.parse(pref('folds')||'[]'))
 for(const [title] of data)$('category').add(new Option(title,title))
+</script><script src="/desk/watch-layout.js"></script><script>
 let keys=[]
+window.refreshWatch=refreshWatch
+data=parent.sessionData.watch
+watchStatus()
 function fold(names,hide){
  for(const name of names)hide?folded.add(name):folded.delete(name)
  pref('folds',JSON.stringify([...folded]));render()
@@ -197,36 +237,46 @@ function render(){
  const q=$('query').value.toLowerCase().trim(),category=$('category').value
  const list=$('groups'); list.replaceChildren();keys=[]
  let count=0
- data.forEach(([title,rows],id)=>{
+ data.forEach(([title,rows],groupIndex)=>{
  if(category&&category!==title)return
  const matches=rows.filter(r=>[title,r[0],r[1],r[5]].join(' ').toLowerCase().includes(q))
- if(!matches.length)return
+ if(q&&!matches.length)return
  count+=matches.length;keys.push(title)
  const group=document.createElement('div'),hidden=!q&&folded.has(title)
- group.className='group'
+ group.className='group';group.dataset.title=title
  group.innerHTML='<button aria-expanded="'+!hidden+'">'+escapeText(title)+' <small>'+matches.length+'</small></button>'
  const btn=group.firstChild
- btn.disabled=!!q
- btn.onclick=()=>{fold([title],!hidden);list.children[keys.indexOf(title)].firstChild.focus({preventScroll:true})}
+ movable(btn,groupIndex,null,title)
+
+ btn.onclick=()=>{if(q)return;fold([title],!hidden);list.children[keys.indexOf(title)].firstChild.focus({preventScroll:true})}
  if(!hidden)for(const [symbol,name,price,unit,change,tags,values,id] of matches){
  const row=document.createElement('div');row.className='grid entry'
  row.innerHTML='<strong>'+escapeText(symbol)+'</strong><span>'+escapeText(name)+(tags?'<small>'+escapeText(tags)+'</small>':'')+'</span><span>'+escapeText(price)+' <em>'+escapeText(unit)+'</em></span>'+line(values,change)+'<span class="'+(change<0?'minus':change>0?'plus':'')+'">'+(change>0?'+':'')+(change==null?'—':change.toFixed(2).replace('.',',')+' %')+'</span>'
  row.dataset.watchId=id;row.tabIndex=0; row.role='link';row.style.cursor='pointer'
  row.onclick=()=>window.top.location.assign('/stock/'+id)
  row.onkeydown=e=>{if(e.key==='Enter')row.click()}
+ movable(row,groupIndex,id,symbol)
  group.append(row)
+ }
+ if(!rows.length&&!hidden){
+   const hint=document.createElement('div')
+   hint.className='emptyTab'
+   hint.textContent='Instrument hierher ziehen'
+   hint.ondragover=btn.ondragover
+   hint.ondrop=btn.ondrop
+   group.append(hint)
  }
  list.append(group)
  })
  $('count').textContent=count+(count===1?' Eintrag':' Einträge')
- if(!count)list.innerHTML='<div id="empty">Keine Treffer. Ändere die Suche oder die Kategorie.</div>'
+ if(!keys.length)list.innerHTML='<div id="empty">Keine Treffer. Ändere die Suche oder die Kategorie.</div>'
  $('all').hidden=!!q||!count
  const collapse=keys.some(n=>!folded.has(n))
  $('all').textContent=collapse?'Einklappen':'Aufklappen'
  $('all').onclick=()=>fold(keys,collapse)
 }
 $('query').oninput=render;$('category').onchange=render
-document.onkeydown=e=>{if(e.key==='Escape'&&e.target!==$('query'))sidebar(true)}
+document.onkeydown=e=>{if(!dialog.open&&e.key==='Escape'&&e.target!==$('query'))sidebar(true)}
 render()
 
 const desk=parent
