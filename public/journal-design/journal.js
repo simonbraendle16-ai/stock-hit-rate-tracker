@@ -73,10 +73,10 @@ $('#links').onclick=e=>{
 }
 $('#brand').onclick=()=>visit('/')
 $('#profile').onclick=()=>visit('/settings')
-$('#depot').onclick=()=>display('Alle Depots','<p>Das Journal zeigt deine persönlichen Einträge. Die Rückschau erreichst du über die Suche.</p>')
+$('#depot').onclick=()=>display('Alle Depots','<p>Das Journal zeigt deine persönlichen Einträge.</p>')
 $('#search').onclick=()=>{
  display('Suche','')
- window.deskSearch(content,names,i=>(visit)(routes[i]),visit,[['Journaleinträge',()=>visit('/journal?entries=1')],['Rückschau',()=>visit('/journal/rueckblick')]])
+ window.deskSearch(content,names,i=>(visit)(routes[i]),visit,[['Journaleinträge',()=>visit('/journal?entries=1')]])
 }
 window.addEventListener('beforeunload',event=>{
  if(frame?.contentWindow?.deskDirty?.()){event.preventDefault();event.returnValue=true}
