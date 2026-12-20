@@ -23,6 +23,7 @@
       this.ready = true
       this.setupPhotos()
       this.setupClocks()
+      this.setupProfit()
       const query=new URLSearchParams(location.search)
       fetch('/desk-activity?'+query,{cache:'no-store'})
         .then(response => response.ok ? response.json() : null)
@@ -31,6 +32,59 @@
       this.find('.down').onclick = e => { e.preventDefault(); this.jump('activity') }
       document.addEventListener('visibilitychange',()=>this.refresh())
       reduced.addEventListener('change',()=>{ if(reduced.matches) this.pause(true) })
+    }
+
+    async setupProfit() {
+      const area=this.find('#weekdayProfit')
+      const [depot,period]=area.querySelectorAll('select')
+      const modes=area.querySelectorAll('button')
+      const plot=area.querySelector('.profitPlot'),status=area.querySelector('[role=status]')
+      const details=area.querySelector('details')
+      const names=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag']
+      const format=new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})
+      try {
+        const response=await fetch('/desk-data/weekdays'+location.search,{cache:'no-store'})
+        if(!response.ok) throw new Error('weekdays')
+        const {accounts,active,month}=await response.json()
+        if(!accounts.length){status.textContent='Kein Depot vorhanden.';return}
+        period.options[0].textContent=new Date(month+'-01T12:00Z').toLocaleDateString('de-DE',{year:'numeric',month:'long',timeZone:'UTC'})
+        for(const a of accounts) depot.add(new Option(a.name+' · '+(a.currency||'Währung fehlt'),String(a.id)))
+        if(active!=null) depot.value=String(active)
+        depot.hidden=period.hidden=false
+        let average=false
+        function draw() {
+          const account=accounts[depot.selectedIndex]
+          const {days,weekend,incomplete}=account[period.value]
+          const values=days.map(d=>d.count ? d.cents/(average?d.count:1)/100 : 0)
+          const up=Math.max(0,...values),down=Math.max(0,...values.map(v=>-v))
+          const scale=68/(up+down||1)
+          plot.style.setProperty('--baseline',(up+down?16+up*scale:50)+'%')
+          plot.replaceChildren()
+          days.forEach(({count},i)=>{
+            const column=document.createElement('div')
+            column.className=values[i]<0?'loss':''
+            column.innerHTML='<div class="profitAxis"><i><b></b></i></div><strong></strong><small></small>'
+            column.querySelector('i').style.height=Math.abs(values[i])*scale+'%'
+            column.querySelector('b').textContent=count?format.format(values[i]):'–'
+            column.querySelector('strong').textContent=names[i]
+            column.querySelector('small').textContent=count===1?'1 Trade':count+' Trades'
+            plot.append(column)
+          })
+          modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(average===(i===1))))
+          status.textContent=!account.currency?'Kontowährung fehlt.':days.some(d=>d.count)?'':'Keine auswertbaren Trades für Montag bis Freitag.'
+          details.hidden=false
+          details.querySelector('p').textContent='Abgeschlossene Trades nach Eröffnung in Berliner Zeit. Der Durchschnitt teilt das Nettoergebnis durch die Anzahl der ausgewerteten Trades je Wochentag. Ausgeschlossen im Zeitraum: '+weekend+' am Wochenende, '+incomplete+' ohne vollständiges Ergebnis. Im Depot ohne Eröffnungsdatum: '+account.undated+'.'
+        }
+        modes.forEach((b,i)=>b.onclick=()=>{average=i===1;draw()})
+        depot.onchange=period.onchange=draw
+        draw()
+      } catch {
+        status.textContent='Wochentage konnten nicht geladen werden. '
+        const retry=document.createElement('button')
+        retry.textContent='Erneut versuchen'
+        retry.onclick=()=>{status.textContent='Laden …';depot.replaceChildren();this.setupProfit()}
+        status.append(retry)
+      }
     }
 
     jump(id) {

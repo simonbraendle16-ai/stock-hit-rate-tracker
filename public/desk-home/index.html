@@ -27,7 +27,20 @@
 <main><header id="home"><div id="photos"><img alt="Dom von Siena" data-later="assets/images/siena.webp"><img alt="" data-later="assets/images/0-2.jpg"><img alt="" data-later="assets/images/0-3.jpg"><img alt="" data-later="assets/images/0-4.jpg"></div><div id="world"><div class="row"><span>Sessions</span><span id="here"></span></div><div id="timeline"><div id="scale"></div><div id="cities"><div>Tokio<time></time></div><div>London<time></time></div><div>New York<time></time></div></div><i id="needle" aria-hidden="true"></i></div></div><a class="down" href="#activity" aria-label="Zur Aktivität"></a><div id="controls"><button aria-label="Vorheriges Bild">‹</button><button aria-label="Nächstes Bild">›</button><button id="pause" aria-label="Bildwechsel pausieren">Ⅱ</button></div></header>
 <section id="activity"><div class="row"><h2>Deine Aktivität</h2><span>Februar 2026</span></div><div id="metrics"></div><div class="row"><h3>Einträge im Monatsverlauf</h3><span id="detail"></span></div><svg id="line" tabindex="0" aria-label="Kumulierte Einträge, mit Pfeiltasten durch die Tage gehen"></svg></section>
 <div id="banner"><img loading="lazy" alt="Belvedere in Wien" src="assets/images/0-5.jpg"><h2>Monatsrückblick</h2></div>
-<section id="review"><div><h3>Februar 2026</h3><div id="calendar"></div></div><div><h3>Einträge nach Wochentag</h3><div id="bars"></div></div><p id="note">Wähle einen Tag im Kalender oder eine Säule für Details.</p></section></main>
+<section id="review"><div><h3>Februar 2026</h3><div id="calendar"></div></div><div><h3>Einträge nach Wochentag</h3><div id="bars"></div></div><p id="note">Wähle einen Tag im Kalender oder eine Säule für Details.</p></section>
+<section id="weekdayProfit" aria-labelledby="profitTitle">
+  <h2 id="profitTitle">Gewinn und Verlust nach Wochentag</h2>
+  <div class="profitTools">
+    <strong>Eröffnungstag · Netto</strong>
+    <select aria-label="Depot für Wochentage" hidden></select>
+    <select aria-label="Zeitraum für Wochentage" hidden><option value="selected">Monat</option><option value="all">Gesamtzeitraum</option></select>
+    <div role="group" aria-label="Kennzahl"><button aria-pressed="true">Gesamt</button><button aria-pressed="false">Ø pro Trade</button></div>
+  </div>
+  <div class="profitScroll"><div class="profitPlot" aria-live="polite"></div></div>
+  <p role="status">Ergebnisse werden geladen …</p>
+  <details hidden><summary>Berechnung</summary><p></p></details>
+</section>
+</main>
 </template>
 <desk-overview data-page="0"></desk-overview>
 </div>
