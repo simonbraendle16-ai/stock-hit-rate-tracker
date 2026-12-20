@@ -22,6 +22,7 @@ test('empty tabs, group and instrument order, cross-group moves and stale edits'
     CREATE TABLE stock(id integer PRIMARY KEY,"userId" text,market text,"watchlistSection" text,"sortOrder" integer DEFAULT 0);
     INSERT INTO stock VALUES (1,'one','Aktien','Tech',0),(2,'one','Aktien','Tech',0),(3,'two','Aktien',null,0);`)
   await db.exec(readFileSync('drizzle/0064_watchlist_layout.sql','utf8'))
+  await db.exec(readFileSync('drizzle/0066_watchlist_parents.sql','utf8'))
   const tech={title:'Tech',ids:[1,2]}, favorites={title:'LIEBLINGSAKTIEN',ids:[]}
   const start=[tech,favorites]
   expect((await send(0,[tech],start)).status).toBe(200)
@@ -37,6 +38,12 @@ test('empty tabs, group and instrument order, cross-group moves and stale edits'
   expect((await send(2,final,[{...tech,ids:[1,1]}])).status).toBe(400)
   expect((await query('SELECT "sortOrder" FROM stock WHERE id=3')).rows).toEqual([{sortOrder:0}])
   expect((await (await GET()).json()).revision).toBe(2)
+  const tree=[{...tech,ids:[]},{...favorites,ids:[2,1],parent:'Tech'}]
+  expect((await send(2,final,tree)).status).toBe(200)
+  expect((await (await GET()).json()).parents).toEqual({LIEBLINGSAKTIEN:'Tech'})
+  expect((await send(3,final,final)).status).toBe(409)
+  expect((await send(3,tree,[...tree,{title:'Nested',parent:favorites.title,ids:[]}])).status).toBe(400)
+  expect((await send(3,tree,final)).status).toBe(200)
  } finally {await db.close()}
 },20000)
 test('reject blank names, duplicate groups and invalid ids',()=>{

@@ -121,7 +121,7 @@ async function load(){
     if(!sections.has(s.section))sections.set(s.section,[])
     sections.get(s.section).push(s.id)
   }
-  session.layout=[...sections].map(([title,ids])=>({title,ids}))
+  session.layout=[...sections].map(([title,ids])=>({title,ids,...(Object.hasOwn(model.parents||{},title)?{parent:model.parents[title]}:{})}))
   session.revision=model.revision
   session.editable=!!model.editable
   function groupRows(){

@@ -9,16 +9,16 @@ const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache
 export async function GET() {
   const session=await auth.api.getSession({headers:await headers()})
   if(!session?.user) return new Response(null,{status:401})
-  const result=await pool.query<{titles:string[],revision:number}>(
-    'SELECT titles,revision FROM watchlist_layout WHERE "userId"=$1',[session.user.id]
+  const result=await pool.query<{titles:string[],parents:Record<string,string>,revision:number}>(
+    'SELECT titles,parents,revision FROM watchlist_layout WHERE "userId"=$1',[session.user.id]
   ).catch(error=>{if(error.code==='42P01') return null; throw error})
-  const {titles,revision}=result?.rows[0]??{titles:[],revision:0}
+  const {titles,parents={},revision}=result?.rows[0]??{titles:[],revision:0}
   const stocks=await getStocksWithStats()
   // Keep the familiar order until the first manual edit. Append new stocks afterwards.
   if(revision) stocks.sort((a,b)=>(a.sortOrder||Infinity)-(b.sortOrder||Infinity))
   const items=stocks.map(({id,name,ticker,market,watchlistSection})=>
     ({id,name,ticker,market,section:watchlistSection||market}))
-  return json({items,titles,revision,editable:result!==null})
+  return json({items,titles,parents,revision,editable:result!==null})
 }
 
 export async function PATCH(request:Request) {
@@ -37,7 +37,10 @@ export async function PATCH(request:Request) {
     await client.query('INSERT INTO watchlist_layout ("userId") VALUES ($1) ON CONFLICT DO NOTHING',[owner])
     const locked=await client.query(lockLayout,[owner])
     const current=await client.query(lockStocks,[owner])
-    if(locked.rows[0].revision!==revision || !sameInstruments(before,current.rows,true) ||
+    const previous=locked.rows[0].parents
+    const oldLinks=before.filter(g=>g.parent)
+    if(oldLinks.length!==Object.keys(previous).length||oldLinks.some(g=>previous[g.title]!==g.parent)||
+       locked.rows[0].revision!==revision || !sameInstruments(before,current.rows,true) ||
        !sameInstruments(groups,current.rows,false)){
       await client.query('ROLLBACK')
       return json({},409)
@@ -45,7 +48,8 @@ export async function PATCH(request:Request) {
     const ordered=groups.flatMap(g=>g.ids.map(id=>({id,title:g.title}))).map((s,i)=>({...s,pos:i+1}))
     const saved=await client.query(updateStocks,[owner,JSON.stringify(ordered)])
     const titles=groups.map(g=>g.title)
-    const result=await client.query(updateLayout,[owner,titles])
+    const parents=Object.fromEntries(groups.filter(g=>g.parent).map(g=>[g.title,g.parent]))
+    const result=await client.query(updateLayout,[owner,titles,JSON.stringify(parents)])
     if(!sameInstruments(groups,saved.rows,true) || saved.rows.some(s=>ordered[s.pos-1]?.id!==s.id) ||
       JSON.stringify(result.rows[0].titles)!==JSON.stringify(titles)) throw Error('Watchlist verification failed')
     await client.query('COMMIT')

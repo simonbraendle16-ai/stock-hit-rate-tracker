@@ -1,0 +1,1 @@
+ALTER TABLE public.watchlist_layout ADD COLUMN IF NOT EXISTS parents jsonb NOT NULL DEFAULT '{}'::jsonb;

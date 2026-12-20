@@ -67,6 +67,32 @@ input{width:min(28vw,360px);padding-left:40px}input:focus,select:focus,.tools bu
 .closed .top{padding-left:60px}
 .badge{font-size:11px;color:#c6d2d3}
 
+
+.group{margin-bottom:20px}
+.group>button:first-child{padding:14px 150px 14px 18px;overflow-wrap:anywhere;border-radius:10px;text-align:left}
+.group.child{margin:0 0 12px}
+.group.child>button:first-child{padding:11px 50px 11px 36px;background:linear-gradient(90deg,#ffffff0d,transparent);color:#e4eeec;font-size:15px}
+.group>.addChild{position:absolute;right:47px;top:7px;width:auto;background:none;font-size:13px;font-weight:400;padding:8px;cursor:pointer}
+.group>.addChild:before{display:none}
+.group>.moveHandle{top:7px}
+.entry{min-height:74px;padding-block:12px;border-bottom:1px solid #ffffff26;line-height:1.55}
+.grid{padding-left:48px}
+.grid>:nth-child(2){padding-right:14px}
+.entry>:is(strong,span){min-width:0;overflow-wrap:anywhere}
+.entry input:focus-visible{outline:2px solid var(--a);outline-offset:3px}
+.entry>input[type=checkbox]{position:absolute;left:15px;top:50%;transform:translateY(-50%);width:16px;height:16px;padding:0;margin:0;color-scheme:dark;accent-color:var(--a);cursor:pointer}
+.entry:has(input:checked){background:color-mix(in srgb,var(--a) 8%,transparent)}
+.entry>.moveHandle{top:50%;opacity:.6}
+.entry:hover>.moveHandle,.entry:focus-within>.moveHandle{opacity:1}
+#bulkBar:has(#bulkMove:not([hidden])){display:flex;position:fixed;bottom:22px;left:calc(50% + var(--w)/2);transform:translateX(-50%);z-index:5;gap:12px;padding:10px;border-radius:14px;background:#0b1415;border:1px solid #ffffff36;box-shadow:0 6px 25px #000b;white-space:nowrap;max-width:98vw}
+#bulkBar:has(#bulkMove[hidden]){display:none}
+#layoutStatus{position:fixed;bottom:0;right:10px;max-width:90vw;background:#070909;z-index:3;pointer-events:none}
+#groups{padding-bottom:95px}
+#bulkMove{color:var(--a)}
+#bulkMove[hidden],#clearChoice[hidden],#labelParent[hidden]{display:none}
+.tools{flex-wrap:wrap}
+.head{top:0}
+@media(max-width:720px){.grid{padding-left:27px}.entry>input[type=checkbox]{left:3px}.group>button:first-child{padding-left:8px;padding-right:125px}.group>.addChild{font-size:11px;right:36px}.grid>:nth-child(2){padding-right:5px}.entry{min-height:68px}.group.child>button:first-child{padding-left:20px}}
 </style><style>aside,#toggle,#caption,#counter,.chooser{display:none!important}
 body{--w:clamp(196px,14vw,224px)!important}body.closed{--w:0px!important}html{scrollbar-color:var(--accent) #000;scrollbar-width:thin}*{scrollbar-color:var(--accent) #000;scrollbar-width:thin}
 html body main{margin-left:var(--w);transition:margin .25s}dialog::backdrop{background:#000d!important;backdrop-filter:none!important}
@@ -155,7 +181,7 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 .dropAfter{box-shadow:inset 0 -2px var(--a)}
 .dropInside{outline:2px solid var(--a);outline-offset:-2px}
 .emptyTab{padding:11px 18px;font-size:14px;color:#a8b7b7}
-@media(max-width:720px){.top{gap:7px;height:auto;padding-block:20px}.tools{flex-wrap:wrap}.tools input{width:100%}.grid{font-size:12px;padding-left:4px;padding-right:36px;grid-template-columns:24% 34% 23% 0 19%}.grid>*{overflow-wrap:anywhere}.grid>:nth-child(4){visibility:hidden}}
+@media(max-width:720px){.top{gap:7px;height:auto;padding-block:20px}.tools{flex-wrap:wrap}.tools input{width:100%}.grid{font-size:12px;padding-left:27px;padding-right:36px;grid-template-columns:24% 34% 23% 0 19%}.grid>*{overflow-wrap:anywhere}.grid>:nth-child(4){display:none}.grid>:nth-child(5){grid-column:5}.tools label{width:100%}.tools select{min-width:0;max-width:48%}.tools output{font-size:11px}.head{font-size:11px}.grid>:nth-child(2){padding-right:3px}.entry em{display:block;font-size:10px}.entry>.moveHandle{right:0;width:32px}.grid{grid-template-columns:21% 33% 24% 0 22%}.group>button:first-child{font-size:14px}}
 
 </style>
 <body data-page="2"><button id="toggle" aria-label="Seitenleiste schließen" aria-controls="nav"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M9 3v18"/></svg></button>
@@ -165,13 +191,14 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <main id="list"><div class="top"><button class="badge" id="newTab" hidden>+ Reiter</button><button class="badge" onclick="window.top.location.assign('/watchlist?manage=1')">Verwalten</button><button class="badge" onclick="window.top.location.assign('/watchlist?add=1')">+ Aktie hinzufügen</button></div>
 <div class="tools"><label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="query" type="search" aria-label="Liste durchsuchen" placeholder="Symbol oder Name suchen"></label>
 <select id="category" aria-label="Kategorie"><option value="">Alle Kategorien</option></select>
-<output id="count"></output><button id="all"></button></div>
+<div id="bulkBar"><button id="bulkMove" hidden></button><button id="clearChoice" hidden>Auswahl aufheben</button></div><output id="count"></output><button id="all"></button></div>
 <div class="grid head"><span>Symbol</span><span>Bezeichnung</span><span>Kurs</span><span>Verlauf</span><span>Tag</span></div>
 <div id="layoutStatus" role="status"></div>
 <dialog id="arrange" aria-labelledby="arrangeTitle">
 <form id="arrangeForm">
 <h2 id="arrangeTitle"></h2>
 <label id="labelName">Name des Reiters<input id="tabName" placeholder="LIEBLINGSAKTIEN" maxlength="40"></label>
+<label id="labelParent">Ebene<select id="tabParent"></select></label>
 <label id="labelTarget">Zielreiter<select id="tabTarget"></select></label>
 <label id="labelPosition">Position<select id="tabPosition"></select></label>
 <p id="tabError" role="alert"></p>
@@ -238,27 +265,39 @@ function render(){
  const list=$('groups'); list.replaceChildren();keys=[]
  let count=0
  data.forEach(([title,rows],groupIndex)=>{
- if(category&&category!==title)return
- const matches=rows.filter(r=>[title,r[0],r[1],r[5]].join(' ').toLowerCase().includes(q))
- if(q&&!matches.length)return
+ const tab=watchState.layout[groupIndex],root=tab.parent
+ if(category&&category!==title&&category!==root)return
+ const match=(r,label)=>[label,r[0],r[1],r[5]].join(' ').toLowerCase().includes(q)
+ const matches=rows.filter(r=>match(r,pathName(tab)))
+ const nested=root?0:data.reduce((n,[key,items],i)=>watchState.layout[i].parent===title?n+items.filter(r=>match(r,title+' '+key)).length:n,0)
+ if(q&&!matches.length&&!nested)return
  count+=matches.length;keys.push(title)
+ if(root&&!q&&category!==title&&folded.has(root))return
  const group=document.createElement('div'),hidden=!q&&folded.has(title)
- group.className='group';group.dataset.title=title
- group.innerHTML='<button aria-expanded="'+!hidden+'">'+escapeText(title)+' <small>'+matches.length+'</small></button>'
+ group.className=root?'group child':'group';group.dataset.title=title
+ group.innerHTML='<button aria-expanded="'+!hidden+'">'+escapeText(title)+' <small>'+(matches.length+nested)+'</small></button>'
  const btn=group.firstChild
  movable(btn,groupIndex,null,title)
+ if(!root&&watchState.editable){
+   const add=document.createElement('button')
+   add.className='addChild';add.textContent='+ Unterreiter'
+   add.setAttribute('aria-label','Unterreiter in '+title+' anlegen')
+   add.onclick=()=>arrange(null,title)
+   group.append(add)
+ }
 
- btn.onclick=()=>{if(q)return;fold([title],!hidden);list.children[keys.indexOf(title)].firstChild.focus({preventScroll:true})}
+ btn.onclick=()=>{if(q)return;fold([title],!hidden);[...list.children].find(el=>el.dataset.title===title)?.firstChild.focus({preventScroll:true})}
  if(!hidden)for(const [symbol,name,price,unit,change,tags,values,id] of matches){
  const row=document.createElement('div');row.className='grid entry'
  row.innerHTML='<strong>'+escapeText(symbol)+'</strong><span>'+escapeText(name)+(tags?'<small>'+escapeText(tags)+'</small>':'')+'</span><span>'+escapeText(price)+' <em>'+escapeText(unit)+'</em></span>'+line(values,change)+'<span class="'+(change<0?'minus':change>0?'plus':'')+'">'+(change>0?'+':'')+(change==null?'—':change.toFixed(2).replace('.',',')+' %')+'</span>'
  row.dataset.watchId=id;row.tabIndex=0; row.role='link';row.style.cursor='pointer'
  row.onclick=()=>window.top.location.assign('/stock/'+id)
  row.onkeydown=e=>{if(e.key==='Enter')row.click()}
+ if(watchState.editable)selectValue(row,id,symbol)
  movable(row,groupIndex,id,symbol)
  group.append(row)
  }
- if(!rows.length&&!hidden){
+ if(!rows.length&&!hidden&&!childrenOf(title).length){
    const hint=document.createElement('div')
    hint.className='emptyTab'
    hint.textContent='Instrument hierher ziehen'
@@ -308,6 +347,6 @@ document.querySelectorAll('a[href]').forEach(a=>{if(!a.getAttribute('href').star
 document.querySelectorAll('input,textarea,select').forEach(el=>el.autocomplete='off')
 
 
-window.deskTarget=({key})=>{$('query').value=key;render();document.querySelector('.entry').scrollIntoView({block:'center'})}
+window.deskTarget=({key})=>{$('query').value=key;render();document.querySelector('.entry')?.scrollIntoView({block:'center'})}
 
 </script></body></html>
