@@ -1,4 +1,4 @@
-function writeTrade(id){
+function writeTrade(id,onSaved){
   if(!Number.isSafeInteger(id)||id<1)return
   const modal=document.createElement('dialog')
   modal.style.cssText='position:fixed;inset:0;margin:auto;padding:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#070908'
@@ -14,6 +14,7 @@ function writeTrade(id){
   frame.finishWriter=saved=>{
     modal.close();modal.remove()
     if(saved){
+      onSaved?.()
       const toast=document.createElement('output')
       toast.textContent='Eintrag zu #'+id+' gespeichert'
       toast.style.cssText='position:fixed;bottom:2rem;left:5%;background:#10231f;color:white;padding:1rem;z-index:9999'
