@@ -1,8 +1,8 @@
 import { headers } from 'next/headers'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { journalEntry } from '@/lib/db/schema'
-import { desc, eq, sql } from 'drizzle-orm'
+import { journalEntry, portfolio, trade } from '@/lib/db/schema'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { normalizeJournalInput } from '@/lib/journal'
 import { day } from '@/lib/reflection'
 
@@ -11,9 +11,18 @@ async function owner() {
   return (await auth.api.getSession({headers:await headers()}))?.user.id
 }
 
-export async function GET() {
+export async function GET(req?: Request) {
   const id = await owner()
   if (!id) return new Response(null,{status:401})
+  if (req && new URL(req.url).searchParams.get('trades') === '1') {
+    const options = await db.select({id: trade.id,ticker:trade.ticker,depot:portfolio.name,status:trade.status,
+      opened:trade.openedAt,closed:trade.closedAt,created:trade.createdAt}).from(trade)
+      .leftJoin(portfolio,and(eq(portfolio.id,trade.portfolioId),eq(portfolio.userId,id)))
+      .where(eq(trade.userId,id)).orderBy(desc(trade.id))
+    return Response.json(options.map(t=>({id:t.id,label:[
+      '#'+t.id,t.depot,t.ticker,t.status,...new Set([day(t.opened??t.created),...(t.closed?[day(t.closed)]:[])].map(d=>d.split('-').reverse().join('.')))
+    ].filter(Boolean).join(' · ')})),{headers:{'Cache-Control':'private, no-store'}})
+  }
   const rows = await db.select({time:journalEntry.occurredAt, lesson:journalEntry.reflection,
     kind:journalEntry.kind, tradeId:journalEntry.tradeId, situation:journalEntry.situation, intention:journalEntry.intention, action:journalEntry.action, thoughts:journalEntry.thoughts,
     // Only the three display tags belong in this projection.
@@ -27,7 +36,7 @@ export async function GET() {
     const field = (name:string) => (refs??[]).find(s=>s.startsWith('journal:'+name+':'))?.split(':')[2]
     const type = kind==='assistant_interpretation'?'Assistenzinterpretation':field('type') || 'Persönliche Notiz'
     const text = [...new Set([situation,intention,action,thoughts,lesson].filter(Boolean))].join('\n\n')
-    return {year,month:month-1,lesson:text,tradeId,theme:field('theme'),feeling:field('feeling'),type:tradeId?type+' · #'+tradeId:type}
+    return {date:time,year,month:month-1,lesson:text,tradeId,theme:field('theme'),feeling:field('feeling'),type:tradeId?type+' · #'+tradeId:type}
   }),{headers:{'Cache-Control':'private, no-store'}})
 }
 
@@ -39,11 +48,17 @@ export async function POST(req: Request) {
   let input
   try {
     const data = await req.json()
+    if(data.tradeId != null){
+      if(!Number.isSafeInteger(data.tradeId)||data.tradeId<1||data.tradeId>2147483647) throw Error()
+      const [owned]=await db.select({id:trade.id}).from(trade)
+        .where(and(eq(trade.userId,id),eq(trade.id,data.tradeId))).limit(1)
+      if(!owned) return new Response(null,{status:404})
+    }
     const sourceRefs = ['theme','feeling','type'].map(k => {
       if(typeof data[k] !== 'string' || data[k].length>100) throw Error()
       return 'journal:'+k+':'+data[k]
     })
-    input=normalizeJournalInput({situation:data.moment || data.summary,thoughts:data.thought,
+    input=normalizeJournalInput({tradeId:data.tradeId,situation:data.moment || data.summary,thoughts:data.thought,
       reflection:data.lesson,sourceRefs})
     if(typeof data.summary !== 'string' || !data.summary.trim() || data.summary.length>4000) throw Error()
     if(data.moment && data.summary!==data.moment) {

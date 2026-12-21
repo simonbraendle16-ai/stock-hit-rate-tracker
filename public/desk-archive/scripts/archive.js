@@ -78,7 +78,7 @@ function card(d,q){
 function render(reset=false,target=null){
  if(reset)limit=24
  const q=query.value.trim().toLowerCase()
- const hits=docs.filter(d=>d.search.includes(q)&&(!from.value||d.date>=from.value)&&(!until.value||d.date<=until.value)&&(!imageOnly.checked||d.image)&&(!linked.checked||d.links.length))
+ const hits=docs.filter(d=>q.split(/\s+/).every(word=>d.search.includes(word))&&(!from.value||d.date>=from.value)&&(!until.value||d.date<=until.value)&&(!imageOnly.checked||d.image)&&(!linked.checked||d.links.length))
  const list=hits.filter(d=>d.kind===tab)
  if(target){
   const index=list.indexOf(target)
@@ -119,6 +119,11 @@ function openDoc(d,previous){
  $('#source').textContent='Zum Original ↗'
  $('#source').onclick=()=>go([4,5,3][d.kind],{key:d.original})
  const rel=$('#relations');rel.replaceChildren()
+ if(d.kind===2 && /^t[1-9]\d*$/.test(d.id)){
+  const id=Number(d.id.slice(1))
+  rel.append(button('Journaleintrag schreiben',()=>writeTrade(id),'related'),
+    button('Journal zu #'+id,()=>top.location.assign('/journal?tradeId='+id),'related'))
+ }
  const direct=d.links.map(id=>byId.get(id)).filter(Boolean)
  const same=d.symbol?docs.filter(x=>x.symbol===d.symbol&&x!==d&&!d.links.includes(x.id)):[]
  function row(x){

@@ -15,7 +15,7 @@ dialog{max-width:92vw}article,.note,.muted{overflow-wrap:anywhere}.compact .pin:
 <header><div class="wrap"><div class="flex"><nav><span class="caps accent">The Trading Desk　</span><button class="sw" style="--c:#36ffe5" aria-pressed="true" aria-label="Türkis"></button><button class="sw" style="--c:#65cdff" aria-label="Eisblau"></button><button class="sw" style="--c:#bd98ff" aria-label="Violett"></button></nav><span class="caps"></span></div><h1>Trades</h1></div></header>
 <main><div class="flex tools"><h2 id="activeTitle"></h2><nav><input id="query" type="search" aria-label="Trades durchsuchen" placeholder="Symbol oder Name suchen"><button class="primary" id="create">＋ Neuer Trade</button></nav></div><div id="msg" role="status"></div><div id="active"></div><section><h2 id="planTitle"></h2><div id="plans"></div></section></main>
 <dialog id="modal" aria-labelledby="heading"><div class="flex"><h2 id="heading"></h2><button class="close" aria-label="Schließen" onclick="modal.close()">×</button></div><div id="panel"></div></dialog>
-<script>
+<script src="/desk/write.js"></script><script>
 const $=id=>document.getElementById(id), modal=$('modal'),panel=$('panel')
 const stamp=at=>new Date(at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Berlin'})
 const session=parent.sessionData
@@ -85,9 +85,10 @@ function details(t){
  t.steps.map(g=>'<p>'+esc(amount(g.price,t.quote))+' · '+num(g.pct)+' % '+(g.done?'✓':'')+'</p>').join('')+
  '<h3>Strategie und Notizen</h3><p>'+esc(t.strategy||'Keine Strategie hinterlegt')+'</p><p class="muted" style="white-space:pre-wrap">'+esc(t.note)+'</p><h3>Verlauf</h3>'+
  (t.events.map(h=>'<p class="note">'+stamp(h.at)+' · '+esc(h.type)+' · '+num(h.qty)+' × '+esc(amount(h.price,t.quote))+'</p>').join('')||'<p class="note">'+date(t)+' · '+(t.status==='Aktiv'?'Eröffnet zu '+esc(amount(t.entry,t.quote)):'Plan angelegt')+'</p>')+
- '<footer><button id="journal">Journal</button><button id="manage">Verwalten</button><button id="edit" class="primary">Bearbeiten</button></footer>')
+ '<footer><button id="write">Eintrag schreiben</button><button id="journal">Journal</button><button id="manage">Verwalten</button><button id="edit" class="primary">Bearbeiten</button></footer>')
  $('edit').onclick=()=>edit(t)
  $('manage').onclick=()=>top.location.assign('/trades/'+t.id)
+ $('write').onclick=()=>writeTrade(t.id)
  $('journal').onclick=()=>top.location.assign('/journal?tradeId='+t.id)
 }
 function edit(t){

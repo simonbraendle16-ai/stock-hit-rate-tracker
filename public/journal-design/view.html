@@ -194,7 +194,11 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <section><div class="line"><h2>Einträge pro Monat</h2><small>Monat auswählen für den Rückblick</small></div><div id="months"></div></section>
 <section><div class="line"><h2>Was ich mitnehme</h2><div class="keys"><button class="round" id="earlier" aria-label="Vorige Gedanken">‹</button><button class="round" id="later" aria-label="Weitere Gedanken">›</button></div></div><div id="notes"></div></section>
 </main>
-<dialog id="editor" aria-labelledby="heading"><div class="line"><div><div class="kicker" id="step"></div><h2 id="heading"></h2></div><button class="round" id="exit" aria-label="Schließen">×</button></div><progress max="4"></progress><div id="work"><div id="viewer" hidden>
+<dialog id="editor" aria-labelledby="heading"><div class="line"><div><div class="kicker" id="step"></div><h2 id="heading"></h2></div><button class="round" id="exit" aria-label="Schließen">×</button></div><progress max="4"></progress><section id="binding" style="margin:10px 0">
+<input type="search" id="findTrade" placeholder="Depot, Symbol, Datum oder # suchen" aria-label="Trade suchen" style="width:100%;padding:9px;background:#101514;color:white;border:1px solid #485450">
+<select id="chooseTrade" aria-label="Trade verknüpfen" style="width:100%;max-width:100%;margin-top:5px;background:#101514;color:white;padding:9px"><option value="">Ohne Trade</option></select>
+<small id="bindStatus" role="status"></small><details id="historyNotes" hidden><summary></summary><div style="max-height:22vh;overflow:auto;white-space:pre-wrap"></div></details>
+</section><div id="work"><div id="viewer" hidden>
 <div id="tools"><button id="minus" aria-label="Verkleinern">−</button><output id="scale"></output><button id="plus" aria-label="Vergrößern">＋</button><button id="actual">1:1</button><button id="fit">Einpassen</button><button id="expand">⛶ Großansicht</button></div>
 <div id="viewport" tabindex="0" aria-label="Bild mit der Maus verschieben oder mit dem Mausrad zoomen"><img id="picture" alt="Angehängtes Bild" draggable="false"></div></div><div id="fields">
 <div class="step"><p>Dein Bild bleibt beim Schreiben neben deinen Notizen sichtbar. Du kannst es mit dem Mausrad vergrößern und mit der Maus verschieben.</p><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp"><button id="drop"><img hidden id="preview" alt="Bildanhang"><span>Bild wählen, hier ablegen oder mit Strg + V einfügen</span></button><button id="remove" hidden>Bild entfernen</button><p class="muted">Optional · PNG, JPG oder WebP bis 10 MB</p></div>
@@ -328,7 +332,43 @@ async function attach(f){
 $('#drop').onclick=()=>$('#file').click();$('#file').onchange=e=>attach(e.target.files[0]);$('#remove').onclick=()=>{imageJob++;setImage(null,'')};
 $('#drop').ondragover=e=>{e.preventDefault();$('#drop').classList.add('over')};$('#drop').ondragleave=()=>$('#drop').classList.remove('over');$('#drop').ondrop=e=>{e.preventDefault();$('#drop').classList.remove('over');attach(e.dataTransfer.files[0])};
 document.addEventListener('paste',e=>{if(editor.open&&step===0&&e.clipboardData.files.length){e.preventDefault();attach(e.clipboardData.files[0])}});
-$('#new').onclick=()=>{editor.showModal();schedule();stage(step)};
+const linkedId=Number(new URLSearchParams(parent.location.search).get('write'))
+const choose=$('#chooseTrade'), findTrade=$('#findTrade')
+let choices=[]
+function showHistory(){
+ const list=own.filter(n=>n.tradeId===Number(choose.value))
+ const box=$('#historyNotes')
+ box.hidden=!list.length
+ box.querySelector('summary').textContent='Bisherige Einträge · '+list.length
+ box.querySelector('div').textContent=list.map(n=>new Date(n.date).toLocaleDateString('de-DE')+' · '+n.lesson).join('\n\n')
+}
+function fillTrades(){
+ const words=findTrade.value.toLowerCase().trim().split(/\s+/)
+ const matches=choices.filter(t=>words.every(w=>t.label.toLowerCase().includes(w)))
+ choose.replaceChildren(new Option(findTrade.value?'Trade auswählen ('+matches.length+')':'Ohne Trade',''),...matches.map(t=>new Option(t.label,t.id)))
+ showHistory()
+}
+choose.onchange=()=>{if(choose.value){const id=choose.value;findTrade.value='';fillTrades();choose.value=id}showHistory()}
+findTrade.oninput=fillTrades
+async function loadTrades(){
+ choose.disabled=findTrade.disabled=true
+ $('#bindStatus').textContent='Trades werden geladen …'
+ try{
+  const res=await fetch('/journal/personal?trades=1',{cache:'no-store'})
+  if(!res.ok)throw Error()
+  choices=await res.json()
+  fillTrades()
+  if(linkedId){
+   choose.value=String(linkedId)
+   if(!choose.value)throw Error()
+  }else choose.disabled=findTrade.disabled=false
+  $('#bindStatus').textContent=''
+  if(await ready)showHistory()
+  else $('#bindStatus').textContent='Bisherige Einträge konnten nicht geladen werden.'
+ }catch{$('#bindStatus').textContent='Trades nicht verfügbar. Bitte erneut öffnen.'}
+}
+window.closeWriter=()=>{if(!saving)closeDraft()}
+$('#new').onclick=()=>{choose.replaceChildren(new Option('Ohne Trade',''));$('#historyNotes').hidden=true;findTrade.value='';findTrade.hidden=!!linkedId;editor.showModal();schedule();stage(0);loadTrades()};
 $('#exit').onclick=()=>{if(!saving)closeDraft()};editor.oncancel=e=>{if(saving||editor.classList.contains('large')){e.preventDefault();if(!saving)enlarge()}};
 $('#back').onclick=()=>{if(!saving)step?stage(step-1):closeDraft()};
 $('#forward').onclick=async()=>{
@@ -339,12 +379,14 @@ $('#forward').onclick=async()=>{
  saving=true;$('#forward').disabled=true;
  try{
  if(!await ready)throw Error();
- const now=new Date(),record={year:now.getFullYear(),month:now.getMonth(),date:now.toISOString(),attachment};
+ if((linkedId && Number(choose.value)!==linkedId)||(findTrade.value && !choose.value))return error('Bitte den Trade auswählen oder die Suche leeren.')
+ const now=new Date(),record={year:now.getFullYear(),month:now.getMonth(),date:now.toISOString(),tradeId:Number(choose.value)||null,attachment};
  for(const id of ['moment','thought','feeling','theme','summary','lesson','type'])record[id]=val(id);
 
  const {attachment:preview,...text}=record;
  const result=await fetch('/journal/personal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text)});
  if(!result.ok)throw Error();
+ if(linkedId){dirtyNote=false;parent.finishWriter(true);return}
  dirtyNote=false;year=text.year;yearPicker.value=year;own.unshift(text);switchTo(false);$('#notice').textContent='Eintrag im Journal gespeichert.';editor.close();editor.querySelectorAll('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''});lastText='';setImage(null,'')
  }catch{error('Speichern fehlgeschlagen. Dein Entwurf bleibt in diesem Fenster erhalten.')}finally{saving=false;$('#forward').disabled=false}
 };
@@ -379,11 +421,12 @@ editor.addEventListener('input',()=>dirtyNote=true)
 window.deskDirty=()=>dirtyNote||!!attachment
 function closeDraft(){
  if(window.deskDirty()&&!confirm('Entwurf verwerfen?'))return
- dirtyNote=false;imageJob++;editor.close()
+ dirtyNote=false;imageJob++;editor.close();if(linkedId)parent.finishWriter(false)
  editor.querySelectorAll('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''})
  lastText='';editor.classList.remove('large');setImage(null,'')
 }
 editor.oncancel=e=>{e.preventDefault();if(!saving)editor.classList.contains('large')?enlarge():closeDraft()}
+if(linkedId)$('#new').click()
 window.deskTarget=({key})=>{
  if(typeof key==='object'){if(key.own)switchTo(false);selectedEntry=key.own?own.find(e=>e.date===key.id):examples[key.id]}else selectedEntry=examples.find(entry=>entry.symbol===key);
  if(!selectedEntry)return;

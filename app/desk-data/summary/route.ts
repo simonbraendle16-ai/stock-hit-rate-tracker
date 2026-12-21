@@ -50,12 +50,13 @@ export async function GET() {
         result: null as number | null,
       }))
       const incomplete: string[] = []
-      const outcomes: { date: string; outcome: string | null; crv: number | null; net: number | null }[] = []
+      const outcomes: { id:number; ticker:string; date: string; outcome: string | null; crv: number | null; net: number | null }[] = []
       for (const t of rows.filter((t) => t.portfolioId === p.id)) {
         const sample = metrics.get(t.id)
         const result = t.accountCurrency && p.currency !== t.accountCurrency ? null : (sample?.net ?? null)
         if (t.closedAt)
           outcomes.push({
+            id:t.id,ticker:t.ticker,
             date: day(t.closedAt),
             outcome: t.result,
             crv: sample?.plannedCRV ?? null,

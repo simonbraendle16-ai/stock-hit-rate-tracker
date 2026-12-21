@@ -444,7 +444,7 @@
       </details>
     </section>
   </main>
-  <script>
+  <script src="/desk/write.js"></script><script>
     const $ = (id) => document.getElementById(id),
       day = 86400000,
       iso = (t) => new Date(t).toISOString().slice(0, 10),
@@ -932,9 +932,13 @@
         $('expand').textContent = n + ' Abschlüsse anzeigen · ' + currency
         $('csv').disabled = !n || !currency
         $('trades').innerHTML = exportData
-          .map((row) => '<tr>' + row.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>')
+          .map((row,i) => '<tr>' + row.map((v,j) => '<td>' + esc(v) + (j===1?'<br><button data-write="'+trades[i].id+'">'+esc(trades[i].ticker)+' #'+trades[i].id+' · Journal</button>':'') + '</td>').join('') + '</tr>')
           .join('')
       }
+    }
+    $('trades').onclick=e=>{
+      const b=e.target.closest('[data-write]')
+      if(b)writeTrade(Number(b.dataset.write))
     }
     $('csv').onclick = () => {
       let a = document.createElement('a')

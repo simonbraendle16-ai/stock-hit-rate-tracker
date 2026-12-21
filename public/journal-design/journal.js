@@ -96,6 +96,10 @@ function load(){
  frame=document.createElement('iframe')
  frame.title='Journal'
  frame.src='view.html'
- $('#stage').append(frame)
+ if(new URLSearchParams(location.search).has('write')){
+   window.finishWriter=saved=>window.frameElement.finishWriter(saved)
+   document.body.append(frame)
+   frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:9999;border:0'
+ }else $('#stage').append(frame)
 }
 load()

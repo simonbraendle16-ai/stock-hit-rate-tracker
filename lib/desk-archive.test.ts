@@ -34,11 +34,16 @@ test('private document archive separates owners, links and fallback dates',async
       ALTER TABLE trade ADD COLUMN status text, ADD COLUMN strategy text;
       UPDATE trade SET status=CASE WHEN "closedAt" IS NULL THEN 'aktiv' ELSE 'abgeschlossen' END;
       INSERT INTO trade VALUES(4,'a',1,'Y',NULL,'2026-03-01','2026-02-01','abgeschlossen',NULL);
+      CREATE TABLE portfolio(id int,"userId" text,name text);
+      INSERT INTO portfolio VALUES(15,'a','E8 Markets N.2'),(16,'b','private');
+      ALTER TABLE trade ADD COLUMN "portfolioId" int;
+      UPDATE trade SET "portfolioId"=CASE WHEN id=1 THEN 15 ELSE 16 END;
       INSERT INTO fibonacci_observation VALUES(1,'a',1,1,'','2026-03-01','note','B','abgeschlossen');
       INSERT INTO journal_entry SELECT i,'a',1,'2026-03-01','2026-03-01','Entry','user_note',null,null,null,null FROM generate_series(1,125) i;
       INSERT INTO journal_entry VALUES(126,'b',2,'2026-03-01','2026-03-01','private','user_note',null,null,null,null);
     `)
     await db.exec(readFileSync('drizzle/0062_desk_trade_archive.sql','utf8'))
+    expect(await (await search('E8 Markets N.2')).json()).toEqual([expect.objectContaining({id:'t1'})])
     expect(await (await search('private')).json()).toEqual([])
     expect(await (await search('old')).json()).toEqual([expect.objectContaining({id:'t1'})])
     expect(await (await search('Entry')).json()).toHaveLength(31)
