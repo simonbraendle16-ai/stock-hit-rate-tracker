@@ -10,7 +10,7 @@ const api=n=>({
 '/archiv/documents':list(n,i=>({id:'j'+i,kind:i%3,date:'2026-01-01',dateLabel:'01.01.2026',title:'Dokument '+i,subtitle:'Test',text:'Notiz '+i,symbol:'AB',links:[]})),
 '/desk-data/watch':list(Math.min(n,100),i=>({id:i+1,ticker:'AB'+i,name:'Test '+i,section:'Liste',market:''})),
 '/api/sparklines':{sparks:{}},'/desk-data/trades':{rows:[],accounts:[]},
-'/desk-data/waves':{years,year:years[0],months,matrices:months.map(()=>list(3,()=>[0,0,0]))},
+'/desk-data/waves':{waves:[],durations:[],rows:[],years,year:years[0],months,matrices:months.map(()=>list(3,()=>[0,0,0]))},
 '/desk-data/summary':{accounts:[],history:{timeline:[],scope:'Test'},year:2026},
 '/api/daily-sheet':{date:'2026-12-16',answers:[],states:[],revision:0},'/desk-activity':null})
 ;(async()=>{

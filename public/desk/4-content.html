@@ -1,293 +1,1061 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wellen · The Trading Desk</title><style>
-
-
-*{box-sizing:border-box}body{margin:0;background:#000000;color:#f6faf9;font:16px 'Segoe UI Variable','Segoe UI',sans-serif;--a:var(--c0);--w:clamp(184px,14vw,224px);font-variant-numeric:tabular-nums}body.closed{--w:0px}button,a{color:inherit;font:inherit;cursor:pointer;background:none;border:none;text-decoration:none}button:hover,a:hover,:focus-visible{color:var(--a);outline-color:var(--a)}main{margin-left:var(--w);transition:margin .4s}
-aside{position:fixed;inset:0 auto 0 0;width:clamp(184px,14vw,224px);z-index:3;display:flex;flex-direction:column;gap:6px;padding:32px 16px;background:#000000bd;backdrop-filter:blur(24px);border-right:1px solid #ffffff12;transition:transform .4s}.closed aside{transform:translateX(-100%)}aside a{display:flex;align-items:center;gap:15px;padding:14px;border-radius:12px}aside a.active,aside a:hover{color:var(--a);background:color-mix(in srgb,var(--c1) 15%, transparent)}svg{vertical-align:middle}aside svg,#toggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}#toggle{position:fixed;left:calc(var(--w) - 52px);top:22px;z-index:5;padding:9px;border-radius:10px;transition:left .4s}.closed #toggle{left:20px;background:#080b0c88}.logo{padding:0 12px 32px;font-size:23px}.logo svg{display:block;width:52px;height:60px;margin-bottom:12px}.foot{margin-top:auto;color:#b1bfbe;font-size:13px;padding:16px}
-#palette{display:flex;gap:8px;margin:6px 0 15px}
-#palette button{width:30px;height:30px;border-radius:50%;border:5px solid #101214;background:var(--swatch)}
-#palette button[aria-pressed=true]{outline:1px solid var(--a);box-shadow:0 0 10px color-mix(in srgb,var(--a) 25%,transparent)}
-body{--a:#36ffe5;--c1:var(--a);color-scheme:dark}
-html{scroll-behavior:smooth}
-
-
-body{--b:color-mix(in srgb,var(--a),#123244 46%);--low:color-mix(in srgb,var(--a) 18%,#16191d);--muted:#a8b2bc;--line:#ffffff22}
-aside{overflow:auto}.foot{padding-bottom:0}aside a{white-space:nowrap;gap:11px;font-size:15px}
-main{position:relative;isolation:isolate;min-height:100vh;padding:0 4vw 32px}
-
-header,.flex,.head,.tabs,.switch,.data,.stack,.legend div,.bottom,.months,.month{display:flex;align-items:center}
-header,.head,.legend div,.bottom{justify-content:space-between}
-header{height:84px;gap:16px}.tabs,.switch{gap:4px}.switch{border:1px solid var(--line);border-radius:30px;background:#050609b8;padding:4px}
-.switch button,.tabs button{padding:9px 14px;font-size:14px;color:#c0c6ce;white-space:nowrap}
-.switch button{border-radius:24px}.switch button[aria-pressed=true]{background:var(--a);color:#001313;font-weight:600}.tabs button:first-child{color:var(--a);border-bottom:2px solid}.tabs button:hover,.switch button:hover{color:var(--a)}
-body:not(.B) #entryNav,.B .tabs,.B #printTitle,body:not(.B) #split{display:none}
-#split{font-size:15px;color:var(--muted)}
-.closed header{padding-left:42px}
-h1,h2,p{margin:0}h1{font-size:clamp(54px,5.2vw,95px);font-weight:450;letter-spacing:-.06em;line-height:1.04}
-.hero{height:clamp(180px,26vh,360px);display:flex;justify-content:center;flex-direction:column;position:relative}
-.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--a);font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:10px}
-.eyebrow:before{content:'';height:1px;width:28px;background:currentColor}
-.hero p{margin-top:12px;color:#e0e6ea;font-size:17px}
-#pause{position:absolute;right:2px;bottom:22px;border-radius:50%;border:1px solid #fff5;width:34px;height:34px;background:#0008;font-size:14px}
-.board{display:grid;grid-template-columns:1.1fr 1fr;border-top:1px solid var(--line);column-gap:5%;position:relative}
-section{min-width:0;padding:24px 0}
-h2{font-size:clamp(18px,1.5vw,26px);font-weight:500;letter-spacing:-.025em}
-.head{margin-bottom:20px;gap:10px}
-.info{width:21px;height:21px;border:1px solid #ffffff50;border-radius:50%;font:italic 14px Georgia;color:#bbc3cb;flex:none}
-.info:hover{border-color:var(--a)}
-.data{gap:7%}
-.ring{position:relative;width:42%;max-width:230px;aspect-ratio:1;flex:none;display:grid;place-items:center}
-.ring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
-.center{position:absolute;text-align:center;pointer-events:none}
-.center strong,.big{display:block;font-size:clamp(34px,3.2vw,64px);font-weight:450;letter-spacing:-.04em}
-small,.legend em,.bottom,.month{font-size:14px;color:var(--muted);font-style:normal}
-.legend{flex:1;min-width:0}.legend div{padding:12px 0;gap:8px;font-size:15px}.legend div+div{border-top:1px solid #ffffff14}
-.legend i{width:8px;height:8px;background:var(--k);border-radius:50%;flex:none}
-.legend b{margin-left:auto;font-weight:500}.legend em{text-align:right;width:54px}
-.stack{height:18px;gap:4px;margin:17px 0 8px;border-radius:5px;overflow:hidden}.stack span{height:100%;background:var(--k)}
-#hier .data{display:block}
-#timeline{grid-column:1/-1;border-top:1px solid var(--line);padding-bottom:0}
-.months{height:clamp(115px,16vh,200px);gap:2%;align-items:end;background:repeating-linear-gradient(0deg,transparent 0 calc(33% - 1px),#ffffff12 calc(33% - 1px) 33%)}
-.month{flex:1;flex-direction:column;justify-content:end;gap:4px;height:100%;font-size:13px}
-.month b{font-weight:500;color:#eef6fa}
-.bottom{margin-top:26px;font-size:13px}
-dialog{background:#0b0d10;color:#fff;border:1px solid var(--line);border-radius:18px;width:min(510px,90vw);padding:30px;box-shadow:0 20px 60px #0009}
-dialog::backdrop{background:#000b;backdrop-filter:blur(8px)}
-dialog p{line-height:1.6;color:#c2cbd4}dialog button{font-size:24px}
-dialog li{padding:14px 0;border-top:1px solid var(--line)}dialog ol{padding-left:24px}li::marker{color:var(--a)}
-
-header{position:absolute;top:0;left:4vw;height:60px;z-index:2}
-.closed header{left:90px}
-.hero{margin-inline:-4vw;padding:55px 4vw 22px;justify-content:end;height:clamp(245px,33vh,530px);background:linear-gradient(0deg,#000,transparent 45%),linear-gradient(90deg,#000e,transparent 80%),url("assets/images/4-1.jpg") center 46%/cover}
-.hero h1{font-size:clamp(50px,5vw,110px)}
-.hero p{font-size:clamp(16px,1.15vw,22px)}
-section{padding:clamp(14px,2vh,28px) 0}
-.head{margin-bottom:clamp(12px,1.65vh,24px)}
-.board{grid-template-columns:1.08fr 1fr}
-.ring{max-width:clamp(156px,23vh,320px)}
-.legend div{font-size:clamp(15px,1vw,21px)}
-.month{padding:0;gap:6px}
-.month i{display:block;width:60%;max-width:84px;background:var(--a);border-radius:5px 5px 0 0}
-.month[aria-pressed=true],.peak,.bottom a,#back{color:var(--a)}
-.month[aria-pressed=true]{box-shadow:0 2px var(--a)}
-.month:hover i{box-shadow:0 0 14px color-mix(in srgb,var(--a) 50%,transparent)}
-.bottom{margin:18px 0 0;font-size:14px}#reset{padding:0}
-#deep{margin-top:7vh;min-height:56vh;border-top:1px solid var(--line);padding-top:44px}
-#range{color:var(--muted)}
-table{width:100%;border-collapse:collapse;text-align:right;margin-top:24px}
-th,td{font-weight:400;padding:20px 10px;border-bottom:1px solid var(--line)}
-th:first-child{text-align:left}td:last-child{color:var(--a)}
-@media(max-width:1100px){.legend div{font-size:14px}.board{gap:0 3%}.data{gap:3%}.ring{width:35%}.center strong{font-size:28px}}
-@media(max-width:920px){.board{grid-template-columns:1fr}#deep{overflow:auto}main{margin:0}aside{background:#050505fa}.hero p{font-size:14px}.month{font-size:11px}}
-dialog:has(form){width:min(900px,92vw);padding:0;max-height:90vh}
-dialog:has(form)>.line{position:sticky;top:0;z-index:4;padding:18px 26px;background:#0b0d10;border-bottom:1px solid var(--line)}
-dialog:has(form) #message{padding:16px 26px}
-form fieldset{margin:0;border:none;min-width:0;padding:0}
-form legend{color:var(--a);font-weight:600;font-size:18px;padding:24px 0 14px}
-form [data-slot=field-group]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 22px}
-form [data-slot=field]{display:grid;gap:6px;align-content:start;min-width:0}
-form label,form button,form input,form textarea{font:14px 'Segoe UI';color:#eef2f6}
-form button,form input:not([type=checkbox]),form textarea{display:flex;align-items:center;justify-content:space-between;border:1px solid #ffffff29;background:#11151a;padding:10px;border-radius:8px;text-align:left;width:100%;min-width:0}
-form button:disabled{cursor:default;color:#bcc6d4}
-form svg{width:16px;height:16px}
-form p,form [data-slot=field-description]{font-size:13px;color:#a6afbb;line-height:1.45;margin:0}
-form [data-slot=field-group]>[data-slot=field-description],form [class*="col-span-2"],form details{grid-column:1/-1}
-form summary{cursor:pointer;color:var(--a);padding:16px 0}
-form>div:last-child{display:flex;gap:10px;justify-content:end;margin-top:16px}form>div:last-child button{width:auto}
-form button[type=submit]{opacity:.55}
-</style><style>aside,#toggle,#caption,#counter,.chooser{display:none!important}
-body{--w:clamp(196px,14vw,224px)!important}body.closed{--w:0px!important}html{scrollbar-color:var(--accent) #000;scrollbar-width:thin}*{scrollbar-color:var(--accent) #000;scrollbar-width:thin}
-html body main{margin-left:var(--w);transition:margin .25s}dialog::backdrop{background:#000d!important;backdrop-filter:none!important}
-button.primary,.mood-form button,#new,#add,.tabs .open,#forward,button.primary:hover,.primary:focus{color:var(--a)!important;border:1px solid var(--a)!important;background:transparent!important;border-radius:9px}
-button:enabled:hover,button.primary:hover,#add:hover,#new:hover,#forward:hover{background-color:#ffffff0b!important}
-#controls,.gallery,#switcher{gap:7px!important}
-#controls button,.gallery button,#switcher button,#motion{width:31px!important;height:31px!important;font:18px/1 'Segoe UI',sans-serif!important;border-radius:50%;border:1px solid #fff5;background:#0007;padding:0!important;color:#fff}
-#pause,#motion{font-size:14px!important}
-header img,#scene img,#photos img{transition:opacity 1s ease!important}
-#photos img:nth-child(even){filter:brightness(.71)}#photos img:nth-child(3){filter:brightness(.66)}
-#photos img:first-child{filter:brightness(.56)}
-body.closed #overview{margin-left:62px}
-body.closed main#list .top{padding-left:52px}
-#note{line-height:1.75}
-[data-page="3"] header{overflow:hidden}
-@keyframes ocean{from{transform:scale(1.015) translateX(0)}to{transform:scale(1.095) translateX(-1.3%)}}
-[data-page="3"] header img{animation:ocean 14s ease-in-out alternate infinite;transform-origin:70% 48%}
-body.freeze header img,body.freeze .hero:before{animation-play-state:paused!important}
-[data-page="4"] .hero{position:relative;overflow:hidden;isolation:isolate;background:none}
-[data-page="4"] .hero:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#000,transparent 45%),linear-gradient(90deg,#000e,transparent 80%),url('assets/images/4-1.jpg') center 46%/cover;animation:ocean 16s ease-in-out alternate infinite}
-#motion{position:absolute;bottom:20px;right:4vw}
-.B .edit{right:18px}.booklink{position:absolute;right:142px;bottom:11px;width:32px;height:30px;color:var(--a)}.booklink svg{width:19px;height:19px}
-#sampleNote{margin:28px 0;padding:24px;border:1px solid var(--line);border-radius:16px;line-height:1.7;scroll-margin-top:15px}#sampleNote small{color:var(--a)}
-@media(min-width:1770px){body main:not(#list){--pad:max(4vw,calc((100vw - var(--w) - 1540px)/2))}body[data-page="4"] main,body main#list{padding-inline:max(4vw,calc((100vw - var(--w) - 1540px)/2))}body[data-page="4"] .hero{margin-inline:calc(-1 * var(--pad));padding-inline:var(--pad)}}
-@media(max-width:1050px){#world{width:90%;padding:20px}#review{grid-template-columns:1fr;gap:25px}#metrics{flex-wrap:wrap}#cities time{font-size:24px}.bar{flex-wrap:wrap}main .bar div:first-child{flex-wrap:wrap}.B #list{grid-template-columns:1fr}#switcher,.gallery{bottom:22px;right:3vw}#caption{display:none!important}.tools{flex-wrap:wrap}.grid.entry{font-size:14px}#top .board{grid-template-columns:1fr}#controls{bottom:38px}}
-@media(max-width:800px){h1{font-size:44px!important}#world{padding:18px 12px}#cities>div{padding-inline:5px;font-size:12px}#metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}#metrics>div{padding:6px}#cities time{font-size:21px}.stats{flex-wrap:wrap;display:flex;gap:12px}.stats>div{min-width:125px}.tools label{flex:1;min-width:175px}.grid.entry small{white-space:normal}.grid{padding-inline:6px}.gallery{right:18px}#switcher{display:flex!important}.B .open{padding:18px 20px 55px}.bar .find{width:240px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-
-@media(max-width:1300px){
-.spectrum-scroll{margin-inline:0;overflow:visible}
-.spectrum-board{min-width:0;padding-inline:0}
-.state{padding-inline:3px;min-width:0}
-.state label{font-size:clamp(11px,1.1vw,14px);overflow-wrap:anywhere;hyphens:auto;grid-template-columns:minmax(0,1fr)}
-.state p,.state small,.spectrum-transitions{font-size:12px}
-.spectrum-transitions{grid-template-columns:repeat(6,minmax(0,1fr));overflow-wrap:anywhere;hyphens:auto}
-}
-@media(max-width:800px){.stats{display:grid;grid-template-columns:repeat(3,1fr)}.stats div:nth-child(4){border:none;padding:0}.stats strong{font-size:22px}}
-#calendar button[data-on]{background:color-mix(in srgb,var(--a) 25%,black);color:var(--a)}
-#bars i{background:linear-gradient(var(--a),color-mix(in srgb,var(--a) 48%,black))}
-#sampleNote{overflow-wrap:anywhere}
-[data-page="3"] .meta strong,dialog h2,dialog p{overflow-wrap:anywhere}
-[data-page="3"] .meta{min-width:0}
-
-
-[data-page="4"] dialog>.line{display:flex;align-items:center;justify-content:space-between}
-#message form.flex,#message form fieldset.flex{display:block}
-#message form *{min-width:0;max-width:100%;overflow-wrap:anywhere}
-#message form .flex-col{flex-direction:column;align-items:stretch}
-#message form [data-slot=field]{grid-template-columns:minmax(0,1fr)}
-#message form [data-slot=field-group]{margin-bottom:18px}
-@media(max-width:800px){
- #message form [data-slot=field-group]{grid-template-columns:1fr}
- .tools input{width:100%}
- #editor:not(.large)>:first-child{padding-left:34px}
-}
-.mood-legend{display:none}
-@media(max-width:950px){
- .state p,.state small{display:none}
- .state label{font-size:12px}
- .state{padding-bottom:4px}
- .mood-legend{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:30px}
- .mood-legend div{padding:0 12px;border-left:1px solid var(--state);font-size:14px;line-height:1.55}
- .mood-legend b{font-weight:500;color:var(--state)}
- .mood-legend p,.mood-legend small{display:block;font-size:14px;margin:6px 0;color:#ddd}
-}
-
-</style><style>
-dialog:has(#wave-entry){width:min(1080px,96vw);max-width:96vw;height:min(940px,94dvh);max-height:94dvh;padding:0;background:#000;border:1px solid #ffffff30;color:#f6faf9;overflow:hidden}
-dialog[open]:has(#wave-entry){display:flex;flex-direction:column}
-dialog:has(#wave-entry)>.line{padding:16px clamp(14px,3vw,32px);border-bottom:1px solid #ffffff21;flex:none;background:#0b0e0e}
-dialog:has(#wave-entry) #modalTitle{font-size:clamp(21px,3vw,30px);margin:0}
-dialog:has(#wave-entry) #close{color:var(--a,#36ffe5);width:40px;height:40px}
-dialog:has(#wave-entry) #message{flex:1;min-height:0;padding:0}
-#wave-entry{display:block;width:100%;height:100%;border:0}
-</style></head><body data-page="4"><button id="toggle" aria-label="Seitenleiste schließen" aria-controls="nav"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M9 3v18"/></svg></button>
-<aside id="nav"><div class="logo"><svg viewBox="0 0 60 64"><path d="M30 2v14m-6-8h12M13 57V34Q13 27 30 16Q47 27 47 34V57M23 57V44Q30 31 37 44V57M4 57V30l8-5M56 57V30l-8-5"/></svg>The Trading Desk</div>
-<a href="Stock-Market.html"><svg viewBox="0 0 24 24"><path d="M2 11L12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg>Startseite</a>
-<a href="Watchlist.html"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Watchlist</a><a href="Daily-Sheet.html"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>Daily Sheet</a><a class="active" href="#top" aria-current="page"><svg viewBox="0 0 24 24"><path d="M1 12Q6 1 12 12T23 12M1 18Q6 7 12 18T23 18"/></svg>Wellen</a><div class="foot">Leitfarbe<div id="palette" role="group" aria-label="Leitfarbe"><button title="Türkis" data-color="mint" style="--swatch:#36ffe5"></button><button title="Eisblau" data-color="blue" style="--swatch:#65cdff"></button><button title="Violett" data-color="purple" style="--swatch:#bd98ff"></button></div>Lokale Vorschau</div></aside>
-
-
-
-
-<main>
-<header><div class="tabs"><button id="overview">Übersicht</button><button class="open">＋ Erfassen</button></div></header>
-<div class="hero"><div class="eyebrow">Wellen</div><h1>Wellen</h1><p id="subtitle"></p></div>
-<div class="board">
-<section id="kind"><div class="head"><h2>Welche Messarten sind erfasst?</h2><button class="info" aria-label="Messarten erklären">i</button></div><div class="data"></div></section>
-<section id="hier"><div class="head"><h2>Wie verteilen sich die Wellen?</h2><button class="info" aria-label="Zuordnung erklären">i</button></div><div class="data"></div></section>
-<section id="timeline"><div class="head"><h2>Erfasste Wellen pro Monat</h2><button class="info" aria-label="Zeitraum erklären">i</button></div><div class="months"></div></section>
-</div><div class="bottom"><button id="reset">Januar – Dezember 2026</button><a href="#deep">Details ↓</a><button onclick="window.top.location.assign('/analysis?details=1')">Erfasste Beobachtungen →</button></div>
-<section id="deep"><div class="head"><h2>Zuordnung nach Messart</h2><button id="back">Zur Übersicht ↑</button></div><p id="range"></p><table><thead><tr><th>Messart</th><th>Hauptwellen</th><th>Unterwellen</th><th>Offen</th><th>Gesamt</th></tr></thead><tbody></tbody></table></section></main><dialog aria-labelledby="modalTitle"><div class="line"><h2 id="modalTitle"></h2><button aria-label="Schließen" id="close">×</button></div><div id="message"></div></dialog>
-<script>
-const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-const modal=$('dialog');
-window.addEventListener('message',event=>{
- const frame=document.getElementById('wave-entry')
- if(frame && modal.open && event.source===frame.contentWindow && event.origin===parent.location.origin && event.data==='desk:close-observation')modal.close()
-});
-function pref(){}
-function dialog(title,html){$('#modalTitle').textContent=title;$('#message').innerHTML=html;modal.showModal()}
-$('#close').onclick=()=>modal.close(); modal.onclose=()=>{if(modal.querySelector('iframe'))parent.location.reload()};
-modal.onclick=e=>{const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()};
-$('.open').onclick=()=>dialog('Welle erfassen','<iframe id="wave-entry" title="Welle erfassen" src="/analysis/entry"></iframe>');
-function collapse(x){document.body.classList.toggle('closed',x);$('#nav').inert=x;$('#toggle').setAttribute('aria-expanded',!x);$('#toggle').setAttribute('aria-label','Seitenleiste '+(x?'öffnen':'schließen'));pref('side',x)}
-$('#toggle').onclick=()=>collapse(!$('#nav').inert);collapse(pref('side')==='true'||innerWidth<740);
-const months=parent.sessionData.waves.months,year=parent.sessionData.waves.year,dates='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
-const years=parent.sessionData.waves.years
-if(years?.length>1){
- const picker=document.createElement('select')
- picker.setAttribute('aria-label','Jahr der Beobachtung')
- for(const y of years)picker.add(new Option(y,y))
- picker.value=year
- picker.onchange=()=>{parent.location.search='?year='+picker.value}
- $('#reset').after(picker)
-}
-const page=$('#page');let m=-1;
-const sum=arr=>arr.reduce((a,b)=>a+b,0);
-let active=-1;
-const matrices=parent.sessionData.waves.matrices;
-function render(idx){
- active=idx;
- const matrix=idx<0?matrices[0].map((row,j)=>row.map((_,k)=>sum(matrices.map(t=>t[j][k])))):matrices[idx];
- const total=idx<0?sum(months):months[idx],items=matrix.map(sum),period=idx<0?'Januar – Dezember '+year:dates[idx]+' '+year;
- const groups=[['Retracement','Expansion','Ohne Angabe'].map((l,i)=>[l,items[i]]),['Hauptwellen','Unterwellen','Offen'].map((l,i)=>[l,sum(matrix.map(r=>r[i]))])];
- $('h1').textContent=total+' Wellen';
- $('#subtitle').textContent=items[0]+' Retracements · '+items[1]+' Expansionen · '+items[2]+' ohne Angabe';
- $('.eyebrow').textContent=(idx<0?'Wellen':period)+'';
- $('#range').textContent=period+' · '+total+' Wellen';
- $('#reset').textContent=idx<0?period:'← Alle Monate';
- $('tbody').innerHTML=matrix.map((row,i)=>'<tr><th>'+groups[0][i][0]+'</th>'+[...row,items[i]].map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('');
- const colors=Array(3).fill('var(--a)');
- all('.data').forEach((d,i)=>{
- const items=groups[i],share=n=>total?n/total*100:0;
- let offset=0;
- const ring='<div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true">'+items.map(([name,n],j)=>{const a='<circle cx="60" cy="60" r="52" pathLength="100" stroke="'+colors[j]+'" stroke-width="11" fill="none" stroke-dasharray="'+(share(n)-.45)+' 100" stroke-dashoffset="-'+offset+'"/>';offset+=share(n);return a}).join('')+'</svg><div class="center"><strong>'+total+'</strong><small>Gesamt</small></div></div>';
- const stack='<div class="stack">'+items.map(([name,n],j)=>'<span style="flex:'+n+';--k:'+colors[j]+'"></span>').join('')+'</div>';
- const legend='<div class="legend">'+items.map(([name,n],j)=>'<div style="--pct:'+share(n)+'%;--k:'+colors[j]+'"><i></i>'+name+'<b>'+n+'</b><em>'+share(n).toLocaleString('de-DE',{maximumFractionDigits:1})+' %</em></div>').join('')+'</div>';
- d.innerHTML=(i?stack:ring)+legend;
- });
-
- all('.month').forEach((b,i)=>b.setAttribute('aria-pressed',idx===i));
-}
-$('.months').innerHTML=months.map((n,i)=>'<button class="month '+(n>0&&n===Math.max(...months)?'peak':'')+'" aria-label="'+dates[i]+', '+n+' Wellen"><b>'+n+'</b><i style="height:'+n*64/Math.max(1,...months)+'%"></i>'+dates[i].slice(0,3)+'</button>').join('');
-all('.month').forEach((b,i)=>b.onclick=()=>render(active===i?-1:i));
-$('#reset').onclick=()=>render(-1);
-$('#overview').onclick=()=>{render(-1);window.scrollTo(0,0)};
-$('#back').onclick=()=>window.scrollTo(0,0);
-all('.info').forEach((b,i)=>b.onclick=()=>dialog(b.previousElementSibling.textContent,'<p>'+['Die Segmente folgen der Reihenfolge der Legende, im Uhrzeigersinn ab 12 Uhr.','Die Abschnitte entsprechen der Legende von links nach rechts.','Klicke einen Monat an, um die Verteilungen und Details für diesen Monat zu sehen. Ein zweiter Klick zeigt wieder das ganze Jahr.'][i]+'</p>'));
-render(-1);
-const palette=all('#palette button');
-function color(b){document.body.style.setProperty('--a',b.style.getPropertyValue('--swatch'));palette.forEach(x=>x.setAttribute('aria-pressed',x===b));pref('tone',b.dataset.color)}
-palette.forEach(b=>b.onclick=()=>color(b));color(palette.find(b=>b.dataset.color===pref('tone'))||palette[0]);
-
-const desk=parent
-window.deskSide=hide=>document.body.classList.toggle('closed',hide)
-window.deskTheme=key=>{
- const btn=document.querySelector('#palette [data-color="'+key+'"]')
- document.documentElement.style.setProperty('--accent',btn.style.getPropertyValue('--swatch'))
- if(btn.getAttribute('aria-pressed')!=='true')btn.click()
-}
-window.deskSide(parent.closedSide())
-window.deskTheme(parent.activeTheme())
-document.addEventListener('keydown',e=>{
- if(e.key==='Escape'||e.target.matches?.('input,textarea,select,[contenteditable]')||e.ctrlKey||e.altKey||e.metaKey)e.stopImmediatePropagation()
-},true)
-window.deskArrow=key=>{if(!document.querySelector('dialog[open]'))document.body.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}))}
-const pauseButton=document.getElementById('pause')
-if(pauseButton){
- const pauses=parent.sessionData.pause,id=document.body.dataset.page; if(pauses[id]!=null&&pauses[id]!==paused)pauseButton.click(); const freeze=()=>{pauses[id]=paused;document.body.classList.toggle('freeze',paused)}
- pauseButton.addEventListener('click',freeze);freeze()
-}
-window.addEventListener('load',()=>{
- const pending=[...document.querySelectorAll('img[data-later]')]
- const fetchNext=()=>{const image=pending.shift();if(!image)return;image.src=image.dataset.later;image.decode().catch(()=>{}).finally(()=>setTimeout(fetchNext,50))}
- setTimeout(fetchNext,80)
-})
-
-
-document.querySelectorAll('a[href]').forEach(a=>{if(!a.getAttribute('href').startsWith('#'))a.removeAttribute('href')})
-document.querySelectorAll('input,textarea,select').forEach(el=>el.autocomplete='off')
-
-
-const motion=document.createElement('button')
-motion.id='motion';$('.hero').append(motion)
-function camera(stop){
- document.body.classList.toggle('freeze',stop)
- motion.textContent=stop?'▶':'Ⅱ'
- motion.title=stop?'Kamerafahrt fortsetzen':'Kamerafahrt pausieren'
- parent.sessionData.pause[4]=stop
-}
-motion.onclick=()=>camera(!document.body.classList.contains('freeze'))
-camera(parent.sessionData.pause[4]??false)
-window.deskTarget=({key})=>{
- if(Number.isInteger(key)){render(key);return}
-}
-
-</script></body></html>
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>
+    Wellen · The Trading Desk
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #030607;
+      color: #f2f6f5;
+      font:
+        16px/1.45 'Segoe UI',
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+      --a: #36ffe5;
+      --l: #243337;
+      color-scheme: dark;
+    }
+    main,
+    header > div {
+      width: min(1150px, 92%);
+      margin: auto;
+    }
+    header {
+      background:
+        linear-gradient(90deg, #030607da, transparent 75%),
+        linear-gradient(0deg, #030607, transparent 52%, #03060777);
+    }
+    header > div {
+      padding: 24px 0 32px;
+    }
+    .flex,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .flex {
+      justify-content: space-between;
+    }
+    small {
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--a);
+    }
+    h1,
+    h2 {
+      font: normal clamp(27px, 3vw, 39px) Georgia;
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(60px, 8vw, 100px);
+      margin: 65px 0 4px;
+    }
+    p,
+    label,
+    span {
+      color: #b6c7ca;
+    }
+    p {
+      margin: 6px 0;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      background: #091013;
+      border: 1px solid var(--l);
+      border-radius: 8px;
+      padding: 9px 14px;
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      border-color: var(--a);
+      color: var(--a);
+    }
+    button[aria-pressed='true'],
+    .go {
+      background: var(--a);
+      color: #001913;
+      border-color: var(--a);
+      font-weight: 600;
+    }
+    .go:hover {
+      color: black;
+      filter: brightness(0.85);
+    }
+    section {
+      padding: 30px 0;
+      border-top: 1px solid var(--l);
+    }
+    main {
+      padding-bottom: 65px;
+    }
+    #period {
+      margin: 12px 0 26px;
+    }
+    .chart {
+      display: flex;
+      gap: 5px;
+      overflow: auto;
+      padding-top: 16px;
+      background: repeating-linear-gradient(to top, transparent 0 49px, #ffffff0c 49px 50px) 0 -29px;
+    }
+    .chart button {
+      flex: 1;
+      min-width: 52px;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: end;
+      align-items: center;
+      gap: 7px;
+      background: none;
+      border: 0;
+      height: 218px;
+    }
+    .chart i,
+    .rail i {
+      display: block;
+      background: linear-gradient(0deg, color-mix(in srgb, var(--a) 36%, #052126), var(--a));
+      width: 66%;
+      max-width: 70px;
+      border-radius: 4px 4px 0 0;
+    }
+    .chart button:hover i,
+    .row:hover i {
+      background: var(--a);
+      box-shadow: 0 0 16px #36ffe533;
+    }
+    .chart span {
+      font-size: 14px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: minmax(100px, 19%) 1fr 54px 74px;
+      gap: 12px;
+      align-items: center;
+      width: 100%;
+      text-align: right;
+      padding: 10px 0;
+      border: none;
+      background: none;
+    }
+    .row strong {
+      text-align: left;
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+    .rail {
+      background: #102023;
+      height: 11px;
+      border-radius: 3px;
+    }
+    .rail i {
+      height: 100%;
+      max-width: none;
+      background: var(--a);
+      border-radius: 3px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 16px;
+      margin: 20px 0;
+    }
+    select {
+      display: block;
+      width: 100%;
+      margin-top: 5px;
+      color: white;
+    }
+    label {
+      font-size: 14px;
+    }
+    select.active {
+      border-color: var(--a);
+      color: var(--a);
+    }
+    #custom {
+      margin-bottom: 20px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .dot {
+      border-radius: 50%;
+      padding: 0;
+      width: 19px;
+      height: 19px;
+      border: 2px solid #fff5;
+    }
+    #total {
+      color: var(--a);
+    }
+    @media (max-width: 700px) {
+      .chart button {
+        min-width: 45px;
+      }
+      .row {
+        grid-template-columns: 1fr 45px 65px;
+        gap: 5px;
+      }
+      .rail {
+        grid-row: 2;
+        grid-column: 1/-1;
+      }
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      button {
+        font-size: 14px;
+        padding: 9px;
+      }
+      h1 {
+        margin-top: 40px;
+      }
+      .flex {
+        gap: 14px;
+      }
+      small {
+        font-size: 10px;
+      }
+    }
+    .pan {
+      overflow: auto;
+      padding: 5px 0;
+    }
+    .plot {
+      position: relative;
+      height: 254px;
+      margin-top: 12px;
+    }
+    .plot svg {
+      width: 100%;
+      height: 220px;
+      overflow: visible;
+    }
+    .pin {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      border-radius: 0;
+    }
+    .pin:hover,
+    .mark {
+      background: color-mix(in srgb, var(--a) 7%, transparent);
+    }
+    .pin b,
+    .pin span,
+    .pin em {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      white-space: nowrap;
+      font-style: normal;
+    }
+    .pin span {
+      bottom: 0;
+      font-size: 14px;
+    }
+    .pin em {
+      color: var(--a);
+      font-size: 13px;
+    }
+    .pin.mark b,
+    .pin.mark span,
+    .note b {
+      color: var(--a);
+    }
+    .note {
+      font-size: 18px;
+      margin: 12px 0 0;
+    }
+    .ranking {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+    .ranking button {
+      flex: 1;
+      min-width: 132px;
+      background: transparent;
+      border: none;
+      display: grid;
+      justify-items: center;
+      gap: 8px;
+    }
+    .ranking strong {
+      font: 26px Georgia;
+    }
+    .ring {
+      display: grid;
+      place-content: center;
+      width: 120px;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background:
+        radial-gradient(closest-side, #030607 88%, transparent 90%),
+        conic-gradient(var(--a) var(--p), #192728 0);
+      font-size: 26px;
+      color: white;
+    }
+    .ranking button:hover .ring {
+      box-shadow: 0 0 20px color-mix(in srgb, var(--a) 25%, transparent);
+    }
+    .ranking small {
+      font-size: 11px;
+    }
+    .hist {
+      display: flex;
+      height: 202px;
+    }
+    .hist button {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: end;
+      align-items: center;
+      gap: 3px;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background-color: transparent;
+    }
+    .hist i {
+      display: block;
+      width: 52%;
+      border-radius: 4px 4px 0 0;
+      background: color-mix(in srgb, var(--a) 45%, #102326);
+    }
+    .hist .mark,
+    .hist button:hover {
+      background: color-mix(in srgb, var(--a) 7%, transparent);
+    }
+    .hist .mark i,
+    .hist button:hover i {
+      background: var(--a);
+    }
+    .hist span {
+      font-size: 14px;
+    }
+    .hist em {
+      font-size: 13px;
+      color: var(--a);
+      font-style: normal;
+    }
+    .matrix {
+      display: grid;
+      gap: 4px;
+      margin-top: 20px;
+      min-width: 580px;
+    }
+    .matrix > * {
+      padding: 12px 7px;
+      text-align: center;
+    }
+    .matrix strong {
+      text-align: left;
+    }
+    .matrix b {
+      border-radius: 5px;
+    }
+    .matrix small {
+      display: block;
+      color: #d4eeee;
+      letter-spacing: 0;
+    }
+    .split {
+      display: flex;
+      gap: 3px;
+      margin: 15px 0;
+    }
+    .split i {
+      height: 18px;
+      border-radius: 3px;
+      background: var(--a);
+    }
+    .variants {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px 38px;
+    }
+    .variants b:before {
+      content: '';
+      display: inline-block;
+      background: var(--a);
+      opacity: var(--o);
+      width: 10px;
+      height: 10px;
+      margin-right: 8px;
+    }
+    .variants span {
+      display: block;
+      margin-left: 18px;
+    }
+    h3 {
+      font-weight: 500;
+      margin: 24px 0 4px;
+      font-size: 21px;
+    }
+    .plot,
+    .hist {
+      font-variant-numeric: tabular-nums;
+    }
+    .chart button:hover i {
+      box-shadow: none;
+    }
+    @media (max-width: 700px) {
+      .ranking button {
+        min-width: 115px;
+      }
+      .ring {
+        width: 96px;
+      }
+      .note {
+        font-size: 16px;
+      }
+    }
+    body:not(.closed) {
+      margin-left: clamp(196px, 14vw, 224px);
+    }
+    header {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+    }
+    header:before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        linear-gradient(90deg, #030607da, transparent 75%),
+        linear-gradient(0deg, #030607, transparent 52%, #03060777),
+        url(/desk/assets/images/4-1.jpg) center 48% / cover;
+      animation: ocean 16s ease-in-out alternate infinite;
+    }
+    @keyframes ocean {
+      from {
+        transform: scale(1.015);
+      }
+      to {
+        transform: scale(1.095) translateX(-1.3%);
+      }
+    }
+    .freeze header:before {
+      animation-play-state: paused;
+    }
+    .closed header small {
+      padding-left: 45px;
+    }
+    dialog {
+      background: #030607;
+      color: white;
+      width: min(1080px, 96vw);
+      height: 94dvh;
+      padding: 0;
+      border: 1px solid var(--l);
+    }
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    dialog .flex {
+      padding: 10px 24px;
+    }
+    iframe {
+      width: 100%;
+      border: 0;
+      flex: 1;
+    }
+    dialog::backdrop {
+      background: #000b;
+    }
+    .ranking strong {
+      overflow-wrap: anywhere;
+      max-width: 100%;
+    }
+    .matrix strong {
+      overflow-wrap: anywhere;
+    }
+  </style>
+  <header>
+    <div>
+      <div class="flex">
+        <small>The Trading Desk</small>
+        <nav>
+          <button id="saved">Erfasste Beobachtungen →</button><button id="add">＋ Erfassen</button
+          ><button id="motion"></button>
+        </nav>
+      </div>
+      <h1>Wellen</h1>
+      <div class="flex">
+        <div id="count"></div>
+        <button class="go" id="openDetail">Detailsuche　↗</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <nav id="period"></nav>
+    <nav id="custom" hidden>
+      <label>Von <input type="date" id="from" /></label><label>Bis <input type="date" id="to" /></label>
+    </nav>
+    <p id="error" role="alert"></p>
+    <div id="overview"></div>
+    <div id="detail" hidden>
+      <section>
+        <div class="flex">
+          <h2>Detailsuche</h2>
+          <button id="clear">Filter zurücksetzen</button>
+        </div>
+        <div class="grid" id="filters"></div>
+        <div class="flex">
+          <h2 id="total"></h2>
+          <button id="back">← Übersicht</button>
+        </div>
+      </section>
+      <div id="results"></div>
+    </div>
+  </main>
+  <dialog id="entry" aria-label="Welle erfassen">
+    <div class="flex">
+      <h2>Welle erfassen</h2>
+      <button id="close" aria-label="Schließen">×</button>
+    </div>
+    <iframe title="Welle erfassen" id="wave-entry"></iframe>
+  </dialog>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    const esc = (v) =>
+      String(v)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+    const model = parent.sessionData.waves,
+      rows = model.rows
+    const date = (d) =>
+      [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join(
+        '-',
+      )
+    const now = new Date(),
+      start = new Date(rows.reduce((a, r) => (r.Datum < a ? r.Datum : a), date(now)) + 'T12:00:00')
+    const unique = (k) => [...new Set(rows.map((r) => r[k]))]
+    const waves = [...new Set([...model.waves, ...unique('Welle')])]
+    const fields = [
+      'Gruppe',
+      'Symbol',
+      'Welle',
+      'Variante',
+      'Wellenstruktur',
+      'Unterteilung',
+      'Messart',
+      'Richtung',
+      'Zeiteinheit',
+      'Wellengrad',
+      'Dauer',
+      'Zeitbasis',
+      'Umkehr',
+      'Status',
+    ]
+    const options = (k) => (k === 'Welle' ? waves : unique(k).sort())
+    window.deskSide = (hide) => document.body.classList.toggle('closed', hide)
+    window.deskTheme = (key) =>
+      document.body.style.setProperty('--a', { mint: '#36ffe5', blue: '#65cdff', purple: '#bd98ff' }[key])
+    window.deskSide(parent.closedSide())
+    window.deskTheme(parent.activeTheme())
+    $('saved').onclick = () => window.top.location.assign('/analysis?details=1')
+    const modal = $('entry')
+    $('add').onclick = () => {
+      modal.showModal()
+      $('wave-entry').src = '/analysis/entry'
+    }
+    $('close').onclick = () => modal.close()
+    modal.onclose = () => parent.location.reload()
+    window.addEventListener('message', (e) => {
+      if (
+        modal.open &&
+        e.source === $('wave-entry').contentWindow &&
+        e.origin === parent.location.origin &&
+        e.data === 'desk:close-observation'
+      )
+        modal.close()
+    })
+    function camera(stop) {
+      document.body.classList.toggle('freeze', stop)
+      $('motion').textContent = stop ? '▶' : 'Ⅱ'
+      $('motion').title = stop ? 'Kamerafahrt fortsetzen' : 'Kamerafahrt pausieren'
+      parent.sessionData.pause[4] = stop
+    }
+    $('motion').onclick = () => camera(!document.body.classList.contains('freeze'))
+    camera(parent.sessionData.pause[4] ?? false)
+    $('filters').innerHTML = fields
+      .map(
+        (k) =>
+          '<label>' +
+          k +
+          '<select id="' +
+          k +
+          '"><option value="">Alle</option>' +
+          options(k)
+            .map((v) => '<option>' + esc(v) + '</option>')
+            .join('') +
+          '</select></label>',
+      )
+      .join('')
+    $('filters').onchange = render
+    let mode = 0,
+      deep = false,
+      scroll = 0
+    $('from').value = date(start)
+    $('to').value = date(now)
+    $('custom').onchange = render
+    ;['Gesamter Zeitraum', 'Aktuelles Jahr', 'Letzte 12 Monate', 'Individuell'].forEach((v, i) => {
+      let b = document.createElement('button')
+      b.textContent = v
+      b.onclick = () => {
+        mode = i
+        render()
+      }
+      $('period').append(b)
+    })
+    function reset() {
+      fields.forEach((k) => ($(k).value = ''))
+    }
+    function enter(k, v) {
+      scroll = scrollY
+      reset()
+      if (k) $(k).value = v
+      deep = true
+      render()
+      $('period').scrollIntoView()
+    }
+    $('openDetail').onclick = () => (deep ? leave() : enter())
+    function leave() {
+      deep = false
+      render()
+      scrollTo(0, scroll)
+    }
+    $('back').onclick = leave
+    $('clear').onclick = () => {
+      reset()
+      render()
+    }
+    const pct = (n, d) => ((100 * n) / d).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' %'
+    function bars(data, key) {
+      let max = Math.max(1, ...data.map((a) => a[1]))
+      return (
+        '<div class=chart>' +
+        data
+          .map(
+            ([v, n]) =>
+              '<button data-key="' +
+              key +
+              '" data-val="' +
+              esc(v) +
+              '"><b>' +
+              n +
+              '</b><i style="height:' +
+              (150 * n) / max +
+              'px"></i><span>' +
+              esc(v) +
+              '</span></button>',
+          )
+          .join('') +
+        '</div>'
+      )
+    }
+    function curve(series, den = 0, chosen = -1) {
+      const n = series.length,
+        max = den ? 1 : Math.max(1, ...series.map((v) => v[1])),
+        unit = den ? 100 : 62,
+        w = n * unit
+      let pts = series.map(([, v], i) => [(i + 0.5) * unit, 218 - (v / (den ? den[i] : max)) * 158]),
+        line = 'M' + pts.join(' L'),
+        id = den ? 'levels' : 'months'
+      return (
+        '<div class="plot" style="height:' +
+        (den ? 254 : 284) +
+        'px;min-width:' +
+        w +
+        'px"><svg aria-hidden="true" viewBox="0 0 ' +
+        w +
+        ' 220" preserveAspectRatio="none"><defs><linearGradient id="' +
+        id +
+        '" x2="0" y2="1"><stop stop-color="var(--a)" stop-opacity=".48"/><stop offset="1" stop-color="var(--a)" stop-opacity=".015"/></linearGradient></defs>' +
+        [60, 100, 140, 180, 218]
+          .map((y) => '<path stroke="#ffffff16" d="M0 ' + y + 'H' + w + '"/>')
+          .join('') +
+        '<path fill="url(#' +
+        id +
+        ')" d="' +
+        line +
+        ' V218 H' +
+        unit / 2 +
+        ' Z"/><path fill="none" stroke="var(--a)" stroke-width="2.6" vector-effect="non-scaling-stroke" stroke-linejoin="round" style="filter:drop-shadow(0 0 5px var(--a))" d="' +
+        line +
+        '"/></svg>' +
+        series
+          .map(
+            ([v, num], i) =>
+              '<button class="pin ' +
+              (i === chosen ? 'mark' : '') +
+              '" style="left:' +
+              (100 * i) / n +
+              '%;width:' +
+              100 / n +
+              '%" ' +
+              (den ? 'data-level="' + i + '"' : 'data-key="Datum" data-val="' + esc(v) + '"') +
+              '><b style="top:' +
+              (den ? pts[i][1] - 47 : 230) +
+              'px">' +
+              (den ? pct(num, den[i]) : num) +
+              '</b>' +
+              (den ? '<em style="top:' + (pts[i][1] - 27) + 'px">' + num + '/' + den[i] + '</em>' : '') +
+              '<i style="position:absolute;left:calc(50% - 5px);top:' +
+              (pts[i][1] - 5) +
+              'px;width:10px;height:10px;border-radius:50%;border:2px solid var(--a);background:' +
+              (i === chosen ? 'var(--a)' : '#071419') +
+              '"></i><span>' +
+              esc(v) +
+              '</span></button>',
+          )
+          .join('') +
+        '</div>'
+      )
+    }
+    function ranking(a, d) {
+      return (
+        '<div class=ranking>' +
+        a
+          .map(
+            ([v, num], i) =>
+              '<button data-key="Symbol" data-val="' +
+              esc(v) +
+              '"><small>Rang 0' +
+              (i + 1) +
+              '</small><span class=ring style="--p:' +
+              (100 * num) / d +
+              '%">' +
+              num +
+              '</span><strong>' +
+              esc(v) +
+              '</strong><span>' +
+              pct(num, d) +
+              '</span></button>',
+          )
+          .join('') +
+        '</div>'
+      )
+    }
+    let selected = -1,
+      kind = 'Retracement'
+    $('results').onclick = (e) => {
+      let btn = e.target.closest('button')
+      if (!btn) return
+      let pos = $('levelpan')?.scrollLeft || 0
+      if (btn.dataset.kind) {
+        kind = btn.dataset.kind
+        selected = -1
+      } else if (btn.dataset.level != null) selected = +btn.dataset.level
+      else return
+      render()
+      if ($('levelpan')) $('levelpan').scrollLeft = pos
+      let target = $('results').querySelector(
+        btn.dataset.kind
+          ? '[aria-pressed=true]'
+          : '.' + (btn.classList.contains('pin') ? 'pin.mark' : 'hist .mark'),
+      )
+      target?.focus({ preventScroll: true })
+    }
+    function analysis(data) {
+      let types = [...new Set(data.map((r) => r.Messart))]
+      if (!types.includes(kind)) kind = types[0]
+      const part = data.filter((r) => r.Messart === kind && r.eligible)
+      const values = [...new Set(part.flatMap((r) => [...r.hits, ...r.misses]))].sort((a, b) => a - b)
+      const levels = values.map((v) => v.toLocaleString('de-DE', { maximumFractionDigits: 12 }) + ' %')
+      const turns = values.map((v) => part.filter((r) => r.turn === v).length),
+        max = Math.max(1, ...turns)
+      const hits = values.map((v, i) => [levels[i], part.filter((r) => r.hits.includes(v)).length])
+      const bases = values.map((v) => part.filter((r) => r.hits.includes(v) || r.misses.includes(v)).length)
+      const n = part.filter((r) => r.turn != null || r.between).length
+      const j = selected < 0 || selected >= levels.length ? turns.indexOf(Math.max(...turns)) : selected
+      const h = hits[j]?.[1],
+        t = turns[j]
+      const next = part.filter(
+        (r) => r.hits.includes(values[j]) && r.hits.includes(values[j + 1]) && r.turn !== values[j],
+      ).length
+      const text = levels.length
+        ? '<div class=note><b>' +
+          levels[j] +
+          '</b> · ' +
+          h +
+          ' von ' +
+          bases[j] +
+          ' erreicht.' +
+          (h
+            ? ' Davon <b>' +
+              t +
+              ' (' +
+              pct(t, h) +
+              ')</b> mit Umkehr hier. ' +
+              (j + 1 < levels.length ? next + ' mit weiterem Nachweis bei ' + levels[j + 1] + '.' : '')
+            : '') +
+          '</div>'
+        : '<p>Keine belegten Einzel­level für diese Auswahl.</p>'
+      let tabs =
+        '<nav>' +
+        ['Retracement', 'Expansion']
+          .filter((v) => types.includes(v))
+          .map(
+            (v) =>
+              '<button data-kind="' +
+              esc(v) +
+              '" aria-pressed="' +
+              (v === kind) +
+              '">' +
+              esc(v) +
+              ' · ' +
+              data.filter((r) => r.Messart === v).length +
+              '</button>',
+          )
+          .join('') +
+        '</nav>'
+      let html =
+        '<section><div class=flex><h2>Fibonacci-Level</h2>' +
+        tabs +
+        '</div>' +
+        text +
+        '<p>Abgeschlossen und eindeutig · ' +
+        part.length +
+        ' Messungen · ' +
+        n +
+        ' dokumentierte Umkehrpunkte, davon ' +
+        part.filter((r) => r.between).length +
+        ' zwischen Levels und ' +
+        part.filter((r) => r.turn != null && r.approximate).length +
+        ' näherungsweise am Level.</p>' +
+        (levels.length
+          ? '<div class=pan id=levelpan><div style="min-width:' +
+            100 * levels.length +
+            'px"><h3>Wie viele erreichten das Level?</h3><p>Anteil an den bestätigten Angaben je Level</p>' +
+            curve(hits, bases, j) +
+            '<h3>Wo drehten die Wellen um?</h3><p>Anteil an allen dokumentierten Umkehrpunkten</p><div class=hist>' +
+            turns
+              .map(
+                (v, i) =>
+                  '<button data-level="' +
+                  i +
+                  '" class="' +
+                  (i === j ? 'mark' : '') +
+                  '"><b>' +
+                  (n ? pct(v, n) : '–') +
+                  '</b><em>' +
+                  (n ? v + '×' : '–') +
+                  '</em><i style="height:' +
+                  (125 * v) / max +
+                  'px"></i><span>' +
+                  levels[i] +
+                  '</span></button>',
+              )
+              .join('') +
+            '</div></div></div>'
+          : '') +
+        '</section>'
+      const d = data.length,
+        cols = ['Dreiteilig', 'Fünfteilig', 'Ohne Angabe'],
+        all = (k) => [...new Set(data.map((r) => r[k]))]
+      html += section(
+        'Struktur und innere Unterteilung',
+        '<div class=pan><div class=matrix style="grid-template-columns:repeat(5,1fr)"><strong>Struktur</strong>' +
+          cols
+            .concat('Gesamt')
+            .map((c) => '<span>' + c + '</span>')
+            .join('') +
+          all('Wellenstruktur')
+            .map((s) => {
+              let a = data.filter((r) => r.Wellenstruktur === s)
+              return (
+                '<strong>' +
+                esc(s) +
+                '</strong>' +
+                cols
+                  .map((c) => {
+                    let num = a.filter((r) => r.Unterteilung === c).length
+                    return (
+                      '<b style="background:color-mix(in srgb,var(--a) ' +
+                      (4 + (40 * num) / a.length) +
+                      '%,#071013)">' +
+                      num +
+                      '<small>' +
+                      pct(num, a.length) +
+                      '</small></b>'
+                    )
+                  })
+                  .join('') +
+                '<b>' +
+                a.length +
+                '<small>' +
+                pct(a.length, d) +
+                '</small></b>'
+              )
+            })
+            .join('') +
+          '</div></div>',
+        'Gesamte Filterauswahl · Unterteilung je Zeile, Gesamtanteil an ' + d + ' Treffern.',
+      )
+      let variants = ['B', 'C']
+        .map((w) => {
+          let a = data.filter((r) => r.Welle === w),
+            m = a.length
+          if (!m) return ''
+          let pairs = [...new Set(a.map((r) => r.Variante))].map((v) => [
+            v,
+            a.filter((r) => r.Variante === v).length,
+          ])
+          return (
+            '<h3>Welle ' +
+            w +
+            ' · ' +
+            m +
+            '</h3><div class=split>' +
+            pairs
+              .map(
+                ([v, c], i) =>
+                  '<i style="width:' +
+                  (100 * c) / m +
+                  '%;opacity:' +
+                  (v === 'Ohne Angabe' ? 0.2 : i ? 0.55 : 1) +
+                  '"></i>',
+              )
+              .join('') +
+            '</div><div class=variants>' +
+            pairs
+              .map(
+                ([v, c], i) =>
+                  '<b style="--o:' +
+                  (v === 'Ohne Angabe' ? 0.2 : i ? 0.55 : 1) +
+                  '">' +
+                  esc(v) +
+                  '<span>' +
+                  c +
+                  ' · ' +
+                  pct(c, m) +
+                  '</span></b>',
+              )
+              .join('') +
+            '</div>'
+          )
+        })
+        .join('')
+      if (variants) html += section('Wellenvarianten', variants)
+      let durations = [...model.durations, 'Ohne Angabe']
+        .filter((v) => data.some((r) => r.Dauer === v))
+        .map((v) => [v, data.filter((r) => r.Dauer === v).length])
+      return (
+        html +
+        section(
+          'Dauer der Wellen',
+          '<div class=pan><div style="min-width:' +
+            durations.length * 150 +
+            'px">' +
+            bars(durations, 'Dauer')
+              .replaceAll('<button ', '<button tabindex="-1" style="cursor:default" ')
+              .replace(/<b>(\d+)<\/b>/g, (_, v) => '<b>' + esc(v) + ' · ' + pct(+v, d) + '</b>') +
+            '</div></div>',
+          d + ' Treffer aus der Detailsuche',
+        )
+      )
+    }
+    const section = (title, body, note = '') =>
+      '<section><h2>' + title + '</h2><p>' + note + '</p>' + body + '</section>'
+    let months = {}
+    $('overview').onclick = (e) => {
+      let b = e.target.closest('button')
+      if (!b) return
+      let { key, val } = b.dataset
+      if (key === 'Datum') {
+        let [a, z] = months[val]
+        mode = 3
+        $('from').value = a
+        $('to').value = z
+        render()
+      } else enter(key, val)
+    }
+    function render() {
+      let a = [
+          date(start),
+          now.getFullYear() + '-01-01',
+          date(new Date(now.getFullYear(), now.getMonth() - 11, 1)),
+          $('from').value,
+        ][mode],
+        z = mode === 3 ? $('to').value : date(now)
+      $('custom').hidden = mode !== 3
+      ;[...$('period').children].forEach((b, i) => b.setAttribute('aria-pressed', mode === i))
+      $('overview').hidden = deep
+      $('detail').hidden = !deep
+      $('openDetail').textContent = deep ? '← Übersicht' : 'Detailsuche　↗'
+      let invalid = !a || !z || a > z
+      $('error').textContent = invalid ? 'Bitte einen gültigen Zeitraum wählen.' : ''
+      let all = rows.filter((r) => !invalid && r.Datum >= a && r.Datum <= z)
+      $('count').textContent =
+        all.length +
+        ' Wellen　·　' +
+        (invalid ? '–' : [a, z].map((x) => x.split('-').reverse().join('.')).join(' – '))
+      let data = deep ? all.filter((r) => fields.every((k) => !$(k).value || $(k).value === r[k])) : all,
+        d = data.length
+      const group = (k, vs = unique(k)) => vs.map((v) => [v, data.filter((r) => r[k] === v).length]),
+        rank = (k) =>
+          group(k)
+            .filter((x) => x[1])
+            .sort((a, b) => b[1] - a[1])
+      if (!deep) {
+        months = {}
+        let dt = new Date((a < date(start) ? date(start) : a).slice(0, 7) + '-01T12:00:00'),
+          series = []
+        while (!invalid && date(dt) <= z && dt <= now) {
+          let x = date(dt),
+            label = dt.toLocaleDateString('de-DE', { month: 'short', year: '2-digit' })
+          dt.setMonth(dt.getMonth() + 1)
+          let y = date(new Date(dt.getFullYear(), dt.getMonth(), 0))
+          months[label] = [a > x ? a : x, z < y ? z : y]
+          series.push([label, data.filter((r) => r.Datum.startsWith(x.slice(0, 7))).length])
+        }
+        $('overview').innerHTML = d
+          ? section('Erfasste Wellen pro Monat', '<div class=pan>' + curve(series) + '</div>') +
+            section(
+              'Welche Wellen wurden erfasst?',
+              bars(group('Welle', waves), 'Welle'),
+              'Welle auswählen, um die Details zu sehen.',
+            ) +
+            section(
+              'Top 5 Symbole',
+              ranking(rank('Symbol').slice(0, 5), d),
+              'Anteil an allen Wellen im Zeitraum.',
+            )
+          : 'Keine Beobachtungen im Zeitraum.'
+        return
+      }
+      fields.forEach((k) => $(k).classList.toggle('active', !!$(k).value))
+      $('total').textContent = d + ' Treffer'
+      $('results').innerHTML = d
+        ? analysis(data)
+        : 'Keine passenden Beobachtungen. Filter ändern oder zurücksetzen.'
+    }
+    render()
+  </script>
+</html>
