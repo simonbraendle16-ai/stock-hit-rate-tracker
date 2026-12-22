@@ -14,7 +14,7 @@
       this.paused = reduced.matches
       this.photos = [...this.shadowRoot.querySelectorAll('#photos img')]
       this.find('#photos').classList.add('first-paint')
-      this.active = Math.floor(Math.random()*this.photos.length)
+      this.active = Math.max(0, this.photos.findIndex(photo => photo.dataset.later === 'assets/images/0-3.jpg'))
       this.generation = 0
     }
 
