@@ -1,0 +1,316 @@
+<!doctype html><html lang="de"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Ein Geschenk · The Trading Desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#061516;color:#fff9e9;font:17px/1.5 system-ui;text-align:center;display:grid;place-items:center;min-height:100svh;padding:72px 18px;background-image:radial-gradient(ellipse at 50% 40%,#20514799,#031011f5 75%),url(/auth-bg-poster.webp);background-size:cover;background-position:center}
+main{width:min(100%,650px);position:relative;background:linear-gradient(145deg,#102927ef,#061213fa);border:1px solid #dcb87570;border-radius:22px;box-shadow:0 40px 100px #0009,inset 0 0 60px #ecba5310;padding:clamp(22px,5vw,52px)}
+small,header{font:bold 11px system-ui;letter-spacing:3px;color:#edcc8f;text-transform:uppercase}header{position:absolute;top:24px}h1{font:normal clamp(34px,6vw,57px)/1.07 Georgia;margin:20px auto}p{color:#e0e5df}button,input{font:inherit;border:0;border-radius:9px}button{background:linear-gradient(120deg,#ffedc5,#d6a559);color:#18211e;font-weight:750;padding:15px 26px;cursor:pointer}button:hover{filter:brightness(1.13)}input{width:16%;max-width:58px;height:65px;margin:1%;text-align:center;background:#041312;border:1px solid #c5ac7777;color:white;font-size:30px}input:focus{outline:2px solid #ffd796}#error{font-size:14px;color:#ffba97;min-height:26px;margin:10px}
+#box{display:block;width:174px;height:144px;position:relative;margin:100px auto 36px;background:linear-gradient(90deg,#780414,#d52633 26%,#a4061e 76%,#600310);box-shadow:0 0 80px #ffbf4566,inset 0 18px 16px #35030a99;animation:sway 3s infinite}
+#box:after,#lid:after{content:'';position:absolute;inset:0 39%;background:linear-gradient(100deg,#c88323,#fff3ad,#c57815,#ffd575)}
+#lid{position:absolute;top:-30px;left:-6%;width:112%;height:38px;z-index:2;background:linear-gradient(110deg,#8a0017,#ff4452,#840316);border-radius:5px;transition:1s}
+i{position:absolute;border:12px solid #efb956;box-shadow:inset 4px 3px #fff4bd,2px 2px #875002;width:72px;height:47px;bottom:100%;right:50%;border-radius:80% 60% 0 60%;transform:rotate(18deg)}i+i{left:50%;transform:scaleX(-1) rotate(18deg)}
+@keyframes sway{45%,55%{transform:rotate(0)}48%{transform:rotate(-5deg)}52%{transform:rotate(5deg)}}
+canvas{position:fixed;inset:0;pointer-events:none;z-index:3}
+#loud{position:relative;margin:56px auto;background:#caff00;border:6px solid #ff00bc;padding:18px 6px;font:1000 clamp(16px,4vw,25px) system-ui;box-shadow:0 0 32px #ff00cb;animation:pulse .55s infinite alternate;width:80%}
+@keyframes pulse{to{box-shadow:0 0 52px #ff00cb,0 0 0 9px #0ff}}
+b{pointer-events:none;position:absolute;font:bold 34px Arial;color:#ff39bc;text-shadow:1px 2px black}b:nth-child(odd){color:yellow}
+#tiny{font-size:10px;background:none;color:white;text-decoration:underline;display:block;margin:45px 0 -12px auto;padding:16px 3px}
+nav{position:absolute;top:8px;right:9px}nav button{font-size:12px;background:#102625;color:white;padding:9px}progress{width:90%;accent-color:gold}footer{margin-top:24px;font-size:13px;color:#d4be94}
+@media(max-width:620px){header{top:48px}body{padding-top:85px}main{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<style>
+body{overflow-x:hidden}
+.fir{position:fixed;bottom:0;left:0;width:clamp(115px,calc(50vw - 325px),32vw);max-height:88vh;pointer-events:none}
+.fir.right{left:auto;right:0;transform:scaleX(-1)}
+#lights{position:fixed;top:0;left:0;width:100%;height:90px;pointer-events:none}
+main{box-shadow:0 40px 100px #0009,inset 0 0 60px #ecba5310,0 0 0 5px #0e2222,0 0 0 6px #b9925055}
+header,nav{z-index:2}header{text-shadow:0 2px 6px black}
+#next{display:block;margin:28px auto 0}
+#stage{position:relative;margin:18px auto 0;height:clamp(350px,53vh,520px);display:grid;place-items:center}
+#loud{width:69%;z-index:1;margin:0;font-size:clamp(18px,3vw,34px);line-height:1.04;transform:rotate(-4deg);border-radius:16px}
+#stage span{position:absolute;left:50%;top:50%;width:clamp(35px,6vw,82px);height:clamp(20px,4vw,48px);background:var(--ink);clip-path:polygon(0 26%,55% 26%,55% 0,100% 50%,55% 100%,55% 74%,0 74%);transform:translate(-50%,-50%) translate(var(--x),var(--y)) rotate(var(--angle));animation:point .5s ease-in-out infinite alternate;pointer-events:none}
+@keyframes point{to{transform:translate(-50%,-50%) translate(var(--x),var(--y)) rotate(var(--angle)) translateX(24%)}}
+main:has(#stage){background:repeating-conic-gradient(from 6deg,#42066e 0deg 9deg,#72058d 9deg 18deg);border-color:#ffdc00}
+#stage + strong{color:yellow;letter-spacing:3px}
+@media(max-width:900px){.fir{width:23vw;bottom:0;z-index:1}body{padding-bottom:17vw}#lights{height:60px}}
+@media(max-width:580px){.fir{width:19vw}#stage{margin-inline:-16px}#stage span{width:30px}#loud{width:65%}#lights{height:40px}}
+</style>
+<script>
+function evergreen(){
+ let parts='<rect x="139" y="458" width="42" height="125" fill="#754123"/>'
+ const colors=['#ff4357','#ffcf59','#94ffff','#f58ace']
+ for(let k=6;k>=0;k--){
+ const y=95+k*71,w=37+k*18
+ for(let j=0;j<3;j++){
+ const h=y-j*10
+ parts+='<path d="M160 '+(h-118)+' Q'+(160-w*.42)+' '+(h-30)+' '+(160-w)+' '+h+' l'+w*.38+' -10 -10 18 '+w*.42+' -10 12 16 24 -14 '+w*.35+' 7 -8 -15 L'+(160+w)+' '+h+' Q'+(160+w*.42)+' '+(h-30)+' 160 '+(h-118)+'" fill="'+['#05271f','#09513d','#127052'][j]+'"/>'
+ }
+ }
+ for(let k=0;k<7;k++){
+ const w=30+k*17,y=91+k*70
+ parts+='<path d="M'+(160-w)+' '+y+' q'+w+' 55 '+w*2+' 0" fill="none" stroke="#f3be64" stroke-width="3"/>'
+ for(let j=0;j<=k+4;j++){
+ const t=j/(k+4),x=160-w+t*2*w,h=y+110*t*(1-t),color=colors[(j+k)%4]
+ parts+='<circle cx="'+x+'" cy="'+h+'" r="4" fill="#fff9bb" style="filter:drop-shadow(0 0 6px gold)"/>'
+ if(j%2)parts+='<circle cx="'+x+'" cy="'+(h+15)+'" r="10" fill="'+color+'" stroke="#ab7335"/><circle cx="'+(x-3)+'" cy="'+(h+11)+'" r="3" fill="white"/>'
+ }
+ }
+ return parts+'<path d="M160 1l10 26 29 1-23 18 8 28-24-16-24 16 8-28-23-18 29-1Z" fill="#ffe582" style="filter:drop-shadow(0 0 10px orange)"/>'
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ let lights=''
+ for(let j=0;j<4;j++){
+ lights+='<path d="M'+j*300+' 0q150 110 300 0" fill="none" stroke="#ab8647" stroke-width="3"/>'
+ for(let i=0;i<12;i++){
+ let t=i/12
+ lights+='<ellipse cx="'+(j*300+300*t)+'" cy="'+(220*t*(1-t)+7)+'" rx="5" ry="8" fill="'+['#ff4646','#ffdb70','#64ffba','#fff4ba'][i%4]+'" style="filter:drop-shadow(0 0 6px gold)"/>'
+ }
+ }
+ document.body.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" id="lights" viewBox="0 0 1200 90" preserveAspectRatio="none">'+lights+'</svg>'+['',' right'].map(side=>'<svg aria-hidden="true" class="fir'+side+'" viewBox="0 -12 320 590">'+evergreen()+'</svg>').join(''))
+})
+</script><style>
+main:has(.hazard){background:radial-gradient(ellipse at top,#790311,#230206 68%);border:3px solid #ff4545;box-shadow:0 0 70px #ff001188,inset 0 0 46px #fe001c55}
+main:has(.hazard) small{display:none}
+.hazard{display:flex;align-items:center;justify-content:space-between;font:bold clamp(14px,3vw,22px) monospace;letter-spacing:3px;color:#ffddcc}
+.beacon{position:relative;width:18%;max-width:84px;aspect-ratio:1.2;border-radius:48% 48% 8% 8%;background:radial-gradient(ellipse at 42% 50%,#fff5b4 3%,#ff4426 22%,#ed0010 50%,#700005 88%);border:2px solid #ff8175;box-shadow:0 0 26px red,0 0 66px red;animation:warning .86s ease-in-out infinite alternate}
+.beacon:last-child{animation-delay:-.86s}
+.beacon:after{content:'';position:absolute;bottom:-8px;left:-10%;width:120%;height:14px;background:linear-gradient(#999,#191919,#555);border-radius:4px}
+@keyframes warning{from{filter:brightness(.46)}to{filter:brightness(1.35)}}
+.stripes{margin:28px 0 20px;height:13px;background:repeating-linear-gradient(120deg,#ff3945 0 18px,#190204 18px 36px)}
+.hazard~h1{font:1000 clamp(38px,7vw,74px)/1 system-ui;letter-spacing:-2px;color:#fff4ea;text-shadow:0 0 22px red}
+.hazard~h2{font-size:clamp(23px,4vw,36px);margin:14px 0}
+</style><style>
+body:has(.hazard):before,body:has(.hazard):after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at left,#ff0808ed,transparent 83%),linear-gradient(#ff000080,transparent 50%,#ff000080);animation:glow .86s ease-in-out infinite alternate}
+body:has(.hazard):after{transform:scaleX(-1);animation-delay:-.86s;mix-blend-mode:screen;z-index:4}
+@keyframes glow{from{opacity:.13}to{opacity:.82}}
+#shock{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:repeating-conic-gradient(#42034e 0deg 7deg,#13001e 7deg 14deg);overflow:hidden}
+#shock img{width:100%;height:100%;object-fit:cover;object-position:53% 37%;transform-origin:53% 37%;position:absolute;animation:shock .8s both}
+@keyframes shock{0%{transform:scale(1.02)}24%{transform:scale(1.42) rotate(-3deg)}60%{transform:scale(1.12) rotate(2deg)}100%{transform:scale(1.12)}}
+#phone{display:inline-block;font-size:64px;color:#70ffc0;animation:sway .45s infinite}
+body.done>*:not(nav,iframe){display:none}
+body.done iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
+body.done #mute{display:none}
+body.done nav{top:auto;bottom:8px}
+@media(prefers-reduced-motion:reduce){body:has(.hazard):before,body:has(.hazard):after{animation:none;opacity:.28}#shock img{animation:none}}
+</style><header>THE TRADING DESK</header><nav><button id=mute>Ton an</button></nav><main><small>✦ &nbsp; Christmas Edition &nbsp; ✦</small><section></section><div role=status id=error></div></main><canvas></canvas><audio src="/christmas-stack.mp3" preload=auto></audio>
+<script>
+const test=IS_TEST, s=document.querySelector('section'),a=document.querySelector('audio'),err=document.querySelector('#error'),c=document.querySelector('canvas'),ctx=c.getContext('2d')
+let step=test?Number(sessionStorage.gift||0):INITIAL_STEP,busy=false,tries=0,burst=0
+mute.onclick=()=>{a.muted=!a.muted;laugh.muted=a.muted;reveal.muted=a.muted;callAudio.muted=a.muted;if(a.muted)stopAlarm();mute.textContent=a.muted?'Ton aus':'Ton an'}
+if(test){const r=document.createElement('button');r.textContent='↻ Neustart';r.onclick=()=>{sessionStorage.gift=0;location.reload()};mute.before(r)}
+const flakes=Array.from({length:155},()=>[Math.random(),Math.random(),Math.random()*2+1])
+function snow(t){
+ if(c.width!==innerWidth||c.height!==innerHeight){c.width=innerWidth;c.height=innerHeight}
+ ctx.clearRect(0,0,c.width,c.height)
+ flakes.forEach(([x,y,z],i)=>{
+ const party=t<burst
+ ctx.fillStyle=party?['gold','hotpink','cyan'][i%3]:'#fff9da88'
+ ctx.fillRect(x*c.width+15*Math.sin(t/2000+i),(y*c.height+t*z*(party?.15:.018))%c.height,party?7:z,party?10:z)
+ });requestAnimationFrame(snow)
+}
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)requestAnimationFrame(snow)
+async function go(code){
+ if(busy)return
+ busy=true
+ try{
+ if(!test&&!(await fetch('/weihnachten',{method:'POST',headers:{'x-gift':'1','content-type':'application/json'},body:JSON.stringify({step,code})})).ok)throw Error()
+ step++;if(test)sessionStorage.gift=step
+ render()
+ }catch{err.textContent='Bitte neu laden und erneut versuchen.'}finally{busy=false}
+}
+const reveal=new Audio('/gift-reveal.mp3')
+reveal.preload='auto'
+const laugh=new Audio('/gift-laugh-only.mp3')
+laugh.preload='auto'
+const callAudio=new Audio('/john-call.mp3')
+callAudio.preload='auto'
+const grin=new Image();grin.alt='';grin.src='/gift-grin.png'
+function jump(){
+ stopAlarm()
+ tiny.disabled=true;reveal.muted=a.muted;reveal.currentTime=.21;reveal.play().catch(()=>err.textContent='Audio blockiert')
+ const layer=document.createElement('div')
+ layer.id='shock'
+ layer.append(grin)
+ document.body.append(layer)
+ laugh.muted=true; laugh.play().then(()=>{laugh.pause();laugh.currentTime=0}).catch(()=>{})
+ callAudio.muted=true
+ callAudio.play().then(()=>{callAudio.pause();callAudio.currentTime=0}).catch(()=>{})
+ setTimeout(()=>{layer.remove();go()},800)
+}
+function phone(){
+ s.innerHTML='<div id=phone>☎</div><h1>Ruf mich einfach an.</h1><p>Wenn du Fragen hast, bin ich für dich da.</p><em>(Mein Handy ist immer auf leise.)</em><h2>Viel Spaß mit deiner neuen Trading-App!</h2><p>❤️ Frohe Weihnachten</p>'
+ callAudio.muted=a.muted
+ callAudio.play().catch(()=>{})
+ const start=performance.now()
+const cat=document.createElement('video')
+ cat.muted=true
+ cat.playsInline=true
+ cat.preload='auto'
+ cat.src='/gift-cat-first.mp4'
+ cat.id='cat-finale'
+ const card=document.querySelector('main')
+ const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+ let started=false
+ function sync(){
+ const clock=Math.max(callAudio.currentTime,(performance.now()-start)/1000-.3)
+ if(clock>=6.12&&!cat.isConnected){
+ s.style.height=s.offsetHeight+'px'
+ s.style.position='relative'
+ s.replaceChildren(cat)
+ cat.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;filter:invert(1) sepia(1) saturate(2) brightness(1.4);mix-blend-mode:screen;mask-image:linear-gradient(transparent 6%,black 26%,black 73%,transparent 94%)'
+ cat.style.objectFit='fill'
+ cat.style.height=card.clientWidth+'px'
+ cat.style.width=card.clientWidth+'px'
+ cat.style.left='50%'
+ cat.style.top='50%'
+ cat.style.transform='translate(-50%,-50%)'
+ card.style.overflow='hidden'
+ cat.animate([{opacity:0},{opacity:1}],{duration:280})
+ }
+ if(clock>=7.29&&!started){
+ started=true
+ cat.play().catch(()=>{})
+ }
+ if(clock>=8.04){
+ const rect=card.getBoundingClientRect()
+ document.body.append(cat)
+ cat.style.cssText='position:fixed;pointer-events:none;z-index:45;left:50%;top:50%;transform:translate(-50%,-50%);width:'+rect.width+'px;height:'+rect.width+'px;mask-image:radial-gradient(closest-side,black 35%,transparent 100%)'
+ if(cat.currentTime<.75)cat.currentTime=.75
+ cat.animate([{opacity:1,transform:'translate(-50%,-50%) scale(1)'},{opacity:0,transform:'translate(-50%,-50%) scale('+(reduced?1:3.6)+')'}],{duration:740,easing:'ease-out',fill:'forwards'})
+ setTimeout(()=>cat.remove(),750)
+ explode()
+ return
+ }
+ requestAnimationFrame(sync)
+ }
+ requestAnimationFrame(sync)
+}
+
+function explode(){
+ const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+ const w=innerWidth,h=innerHeight,size=Math.hypot(w,h)
+ const scene=document.createElement('div')
+ scene.className='shard'
+ scene.style.cssText='position:fixed;inset:0;overflow:hidden;z-index:40;background:#030609;pointer-events:none;perspective:1200px'
+ const debris=[]
+ function split(el,cols,rows){
+ const bg=el===document.body
+ const box=bg?{left:0,top:0,width:w,height:h}:el.getBoundingClientRect()
+ const style=getComputedStyle(el)
+ for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+ const x=col*box.width/cols,y=row*box.height/rows
+ const dx=box.width/cols,dy=box.height/rows
+ const tile=document.createElement('div')
+ tile.style.cssText='position:absolute;overflow:hidden;left:'+(box.left+x)+'px;top:'+(box.top+y)+'px;width:'+dx+'px;height:'+dy+'px'
+ const copy=bg?document.createElement('div'):el.cloneNode(true)
+ if(bg)copy.style.background=style.background
+ copy.style.cssText+=';position:absolute;inset:auto;left:-'+x+'px;top:-'+y+'px;width:'+box.width+'px;height:'+box.height+'px;max-height:none;margin:0'
+ tile.append(copy)
+ scene.append(tile)
+ const angle=Math.atan2(box.top+y+dy/2-h*.5,box.left+x+dx/2-w*.5)+(Math.random()-.5)*.8
+ const speed=size*(.52+Math.random()*.65)
+ debris.push([tile,Math.cos(angle)*speed,Math.sin(angle)*speed,Math.random()*580-290])
+ }
+ }
+ if(!reduced){
+ split(document.body,5,4)
+ document.querySelectorAll('#lights,.fir,header,main,nav').forEach(el=>{
+ if(el.matches('main'))split(el,6,6)
+ else if(el.matches('.fir'))split(el,2,4)
+ else split(el,el.id==='lights'?10:3,1)
+ })
+ const flash=document.createElement('div')
+ flash.style.cssText='position:absolute;inset:0;background:radial-gradient(circle,#fffbd2 0%,#ffb223 15%,#f43b00a0 33%,transparent 68%)'
+ scene.append(flash)
+ document.body.append(scene)
+ flash.animate([{transform:'scale(.08)'},{transform:'scale(1.45)',opacity:.95,offset:.3},{transform:'scale(2)',opacity:0}],{duration:570,fill:'forwards'})
+ for(const [tile,x,y,spin] of debris){
+ tile.animate([{}, {transform:'translate('+x*.32+'px,'+(y*.32-h*.08)+'px) rotate('+spin*.24+'deg)',offset:.38,opacity:1},{transform:'translate('+x+'px,'+(y+h*.35)+'px) rotate('+spin+'deg) rotateY(115deg)',opacity:0}],{duration:1370,fill:'forwards',easing:'cubic-bezier(.36,.28,.45,1)'})
+ }
+ for(let i=0;i<130;i++){
+ const spark=document.createElement('div')
+ spark.style.cssText='position:absolute;left:50%;top:50%;height:3px;width:26px;background:#ffe694;box-shadow:0 0 9px 3px #ff5b00'
+ scene.append(spark)
+ spark.animate([{transform:'rotate('+i*137+'deg)'},{transform:'rotate('+i*137+'deg) translateX('+size*(.15+Math.random()*.8)+'px) scaleX(.1)',opacity:0}],{duration:500+Math.random()*650,fill:'forwards',easing:'ease-out'})
+ }
+ }
+ setTimeout(async()=>{
+ await go()
+ callAudio.pause()
+ scene.remove()
+ if(step===5)s.innerHTML='<button onclick="go()">Erneut versuchen</button>'
+ },reduced?150:1380)
+}
+
+let siren
+function stopAlarm(){
+ if(siren){siren.close();siren=null}
+}
+function alarm(){
+ a.pause()
+ if(a.muted||!window.AudioContext)return
+ const ctx=siren=new AudioContext()
+ const start=ctx.currentTime
+ for(let j=0;j<6;j++){
+ const t=start+j*.36,osc=ctx.createOscillator(),gain=ctx.createGain()
+ osc.type='triangle'
+ osc.frequency.setValueAtTime(j%2?620:850,t)
+ gain.gain.setValueAtTime(0,t)
+ gain.gain.linearRampToValueAtTime(.32,t+.025)
+ gain.gain.setValueAtTime(.32,t+.28)
+ gain.gain.linearRampToValueAtTime(0,t+.35)
+ osc.connect(gain).connect(ctx.destination)
+ osc.start(t);osc.stop(t+.36)
+ }
+ setTimeout(()=>{if(siren===ctx)stopAlarm()},2300)
+}
+function play(){a.currentTime=1.65;a.play().catch(()=>err.textContent='Ton konnte nicht starten. Bitte neu laden.')}
+a.volume=1
+function render(){
+ err.textContent=''
+ if(step===0){
+ s.innerHTML='<h1>Für dich ist etwas hinterlegt.</h1><p>Gib deinen persönlichen Geschenkcode ein.</p><form>'+[1,2,3,4,5].map(n=>'<input aria-label="Ziffer '+n+'" inputmode=numeric maxlength=1>').join('')+'<p></p><button>Geheimnis lüften →</button></form>'
+ const fields=[...s.querySelectorAll('input')]
+ fields.forEach((f,i)=>{f.oninput=()=>{f.value=f.value.replace(/[^0-9]/g,'');if(f.value)fields[i+1]?.focus()};f.onkeydown=e=>{if(e.key==='Backspace'&&!f.value)fields[i-1]?.focus()};f.onpaste=e=>{e.preventDefault();const v=e.clipboardData.getData('text').trim();fields.forEach((el,j)=>el.value=v[j]||'');fields[4].focus()}})
+ s.querySelector('form').onsubmit=e=>{e.preventDefault();const v=fields.map(f=>f.value).join('');if(v==='12345')return go(v);err.textContent=['Ernsthaft?','Versuch’s nochmal, du schaffst das.','Das fängt ja schon gut an mit den Zahlen.'][tries++%3];fields.forEach(f=>f.value='');fields[0].focus()}
+ }else if(step===1){
+ s.innerHTML='<h1>Da hat jemand etwas für dich …</h1><button id=box aria-label="Geschenk öffnen"><span id=lid><i></i><i></i></span></button><footer>Na los, mach auf.</footer>'
+ box.onclick=()=>{box.disabled=true;play();burst=performance.now()+3600;lid.style.transform='translate(45px,-220px) rotate(40deg)';lid.style.opacity=0;setTimeout(()=>go(),1300)}
+ }else if(step===2){
+ s.innerHTML='<h1>Frohe Weihnachten!</h1><p>Damit du am Anfang nicht genauso dick auf die Fresse kriegst wie ich, schenke ich dir hiermit meine eigene Trading-App.</p><p>Hier kannst du deine Trades planen, dokumentieren und auswerten.</p><p>Und weil ich weiß, wie kompliziert das am Anfang sein kann, hab ich mir extra die Mühe gemacht, dir ein ausführliches Tutorial zusammenzustellen.</p>Damit du auch wirklich alles verstehst.<button id=next>Weiter zum Tutorial →</button>'
+ document.querySelector('#next').onclick=()=>{
+ s.innerHTML='<div id=stage><button id=loud>HIER TUTORIAL STARTEN</button></div><strong>GENAU DA OBEN!</strong>'
+ const stage=s.querySelector('#stage')
+ function arrows(){
+ stage.querySelectorAll('span').forEach(el=>el.remove())
+ for(let j=0;j<36;j++){
+ const t=j*Math.PI/18,x=Math.cos(t)*stage.clientWidth*.46,y=Math.sin(t)*stage.clientHeight*.44
+ const el=document.createElement('span')
+ el.style.cssText='--x:'+x+'px;--y:'+y+'px;--angle:'+Math.atan2(-y,-x)+'rad;--ink:'+['#ff0','#00ffff','#ff42ba','#baff00'][j%4]+';animation-delay:-'+j%5/10+'s'
+ stage.append(el)
+ }
+ }
+ const observer=new ResizeObserver(arrows)
+ observer.observe(stage)
+ loud.onclick=()=>{observer.disconnect();burst=0;alarm();go()}
+ } }else if(step===3){
+ s.innerHTML='<div class="hazard"><div class="beacon"></div>ALARM<div class="beacon"></div></div><div class="stripes"></div><h1>ERROR 404</h1><h2>Falscher Knopf!</h2><p>Keine Ahnung, warum du ausgerechnet auf den gedrückt hast.</p><button id=tiny>Hier fürs Tutorial klicken</button>'
+ tiny.onclick=jump
+ }else if(step===4){
+ s.innerHTML='<h1>Dein Tutorial</h1><progress max=100></progress><p></p>'
+ ;[12,38,67,94,99].forEach((n,j)=>setTimeout(()=>{s.querySelector('progress').value=n;s.querySelector('p').textContent=n+' % · '+['Tutorial wird vorbereitet …','Videomaterial wird geladen …','Expertenwissen wird synchronisiert …','Kompetenz wird gesucht …','Kompetenz konnte nicht gefunden werden.'][j]},j*950))
+ setTimeout(()=>go(),5700)
+ }else if(step===5){
+ s.innerHTML='<h1>Dein Ernst? 😂</h1><p>Dachtest du wirklich, ich mach dir ein Tutorial?</p>'
+ laugh.muted=a.muted; laugh.play().catch(()=>{})
+ setTimeout(()=>{laugh.pause();phone()},6450)
+ }else{
+ a.pause()
+ if(!test)location.replace('/')
+ else{
+ document.body.classList.add('done')
+ document.body.insertAdjacentHTML('beforeend','<iframe title="The Trading Desk" src="/desk-home/index.html"></iframe>')
+ }
+ }
+}
+render()
+</script></html>

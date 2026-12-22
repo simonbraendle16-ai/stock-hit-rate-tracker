@@ -39,6 +39,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       return
     }
 
+    if (isSignUp) return window.location.assign('/')
     router.push('/')
     router.refresh()
   }
