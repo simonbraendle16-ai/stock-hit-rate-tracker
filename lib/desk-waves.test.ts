@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { deskWave } from './desk-waves'
 const row = {
@@ -31,9 +32,11 @@ describe('Desk Wellen', () => {
       Variante: 'B überschießend',
       Dauer: '1–3 Tage',
       turn: 161.8,
-      hits: [100, 161.8],
+
     })
     expect(r).not.toHaveProperty('evidence')
+    expect(r).not.toHaveProperty('hits')
+    expect(r).not.toHaveProperty('misses')
   })
   it('does not turn zones or missed levels into point reversals', () => {
     const r = deskWave({
@@ -41,18 +44,39 @@ describe('Desk Wellen', () => {
       section: null,
       evidence: { reversalZone: [50, 61.8], reversalLocation: 'between_levels', missedLevels: [78.6] },
     })
-    expect(r).toMatchObject({ Gruppe: 'Aktien', hits: [], misses: [78.6], turn: null, between: [50, 61.8] })
+    expect(r).toMatchObject({ Gruppe: 'Aktien', turn: null, between: [50, 61.8] })
   })
   it.each(['laufend', 'ungueltig', 'unklar'])('keeps %s in counts without confirmed results', (status) => {
     expect(deskWave({ ...row, status, evidence: { keyFibLevel: 100 } })).toMatchObject({
       eligible: false,
-      hits: [],
+
       turn: null,
     })
   })
   it('excludes uncertain measurements', () => {
     expect(
-      deskWave({ ...row, evidence: { measurementConfidence: 'unklar', reachedLevels: [50] } }).hits,
-    ).toEqual([])
+      deskWave({ ...row, evidence: { measurementConfidence: 'unklar', reachedLevels: [50] } }).turn,
+    ).toBeNull()
+  })
+})
+
+describe('Umkehrzone im Desk', () => {
+  const html = readFileSync('public/desk/4-content.html','utf8')
+  const code = html.slice(html.indexOf('function compactZone('),html.indexOf('let coverage ='))
+  const compact = new Function(code + ';return compactZone')()
+  const zones = [
+    {bounds:[38.2,38.2],count:1}, {bounds:[50,50],count:1},
+    {bounds:[61.8,61.8],count:4}, {bounds:[61.8,78.6],count:1},
+    {bounds:[78.6,78.6],count:2}, {bounds:[88.7,88.7],count:1}
+  ]
+  it('selects the shortest complete interval and adapts to coverage',()=>{
+    expect(compact(zones,80)).toMatchObject({low:61.8,high:88.7,count:8})
+    expect(compact(zones,100)).toMatchObject({low:38.2,high:88.7,count:10})
+    expect(compact(zones,40)).toMatchObject({low:61.8,high:61.8,count:4})
+    expect(compact([],80)).toBeNull()
+  })
+  it('never counts a partially overlapping interval',()=>{
+    expect(compact([{bounds:[50,78.6],count:2},{bounds:[61.8,61.8],count:1}],80))
+      .toMatchObject({low:50,high:78.6,count:3})
   })
 })

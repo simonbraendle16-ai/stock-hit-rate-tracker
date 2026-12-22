@@ -778,45 +778,64 @@
       let target = $('results').querySelector(
         btn.dataset.kind
           ? '[aria-pressed=true]'
-          : '.' + (btn.classList.contains('pin') ? 'pin.mark' : 'hist .mark'),
+          : '.hist .mark',
       )
       target?.focus({ preventScroll: true })
+    }
+    // Only whole intervals count. Never infer a precise turn inside an interval.
+    function compactZone(zones, minimum) {
+      const total = zones.reduce((sum,z)=>sum+z.count,0)
+      const ordered = [...zones].sort((a,b)=>a.bounds[1]-b.bounds[1])
+      let best = null
+      for (const low of new Set(zones.map(z=>z.bounds[0]))) {
+        let count = 0
+        for (const {bounds:[a,high],count:size} of ordered) {
+          if (a < low) continue
+          count += size
+          if (count*100 < minimum*total) continue
+          const width = Math.round((high-low)*1e10)
+          if (!best || width < best.width || (width===best.width && count>best.count))
+            best = {low,high,count,width}
+        }
+      }
+      return best
+    }
+    let coverage = 80
+    $('results').onchange = e => {
+      if(e.target.id !== 'coverage') return
+      coverage = Number(e.target.value)
+      render()
+      $('coverage')?.focus({preventScroll:true})
     }
     function analysis(data) {
       let types = [...new Set(data.map((r) => r.Messart))]
       if (!types.includes(kind)) kind = types[0]
       const part = data.filter((r) => r.Messart === kind && r.eligible)
-      const values = [...new Set(part.flatMap((r) => [...r.hits, ...r.misses]))].sort((a, b) => a - b)
-      const levels = values.map((v) => v.toLocaleString('de-DE', { maximumFractionDigits: 12 }) + ' %')
-      const turns = values.map((v) => part.filter((r) => r.turn === v).length),
-        max = Math.max(1, ...turns)
-      const hits = values.map((v, i) => [levels[i], part.filter((r) => r.hits.includes(v)).length])
-      const bases = values.map((v) => part.filter((r) => r.hits.includes(v) || r.misses.includes(v)).length)
-      const n = part.filter((r) => r.turn != null || r.between).length
-      const j = selected < 0 || selected >= levels.length ? turns.indexOf(Math.max(...turns)) : selected
-      const h = hits[j]?.[1],
-        t = turns[j]
-      const next = part.filter(
-        (r) => r.hits.includes(values[j]) && r.hits.includes(values[j + 1]) && r.turn !== values[j],
-      ).length
-      const text = levels.length
-        ? '<div class=note><b>' +
-          levels[j] +
-          '</b> · ' +
-          h +
-          ' von ' +
-          bases[j] +
-          ' erreicht.' +
-          (h
-            ? ' Davon <b>' +
-              t +
-              ' (' +
-              pct(t, h) +
-              ')</b> mit Umkehr hier. ' +
-              (j + 1 < levels.length ? next + ' mit weiterem Nachweis bei ' + levels[j + 1] + '.' : '')
-            : '') +
-          '</div>'
-        : '<p>Keine belegten Einzel­level für diese Auswahl.</p>'
+      const groups = new Map()
+      for (const row of part) {
+        const bounds = row.between || (row.turn != null ? [row.turn, row.turn] : null)
+        if (!bounds) continue
+        const key = bounds.join('/')
+        if (!groups.has(key)) groups.set(key, { bounds, count: 0 })
+        const group = groups.get(key)
+        group.count++
+      }
+      const zones = [...groups.values()].sort((a,b) => a.bounds[0]-b.bounds[0] || a.bounds[1]-b.bounds[1])
+      const format = v => v.toLocaleString('de-DE',{maximumFractionDigits: 12})
+      const levels = zones.map(({bounds:[a,b]}) => a===b ? format(a)+' %' : format(a)+'–'+format(b)+' %')
+      const turns = zones.map(z => z.count)
+      const n = turns.reduce((a,b)=>a+b,0)
+      const max = Math.max(0,...turns)
+      const j = selected < 0 || selected >= levels.length ? turns.indexOf(max) : selected
+      const best = compactZone(zones,coverage)
+      const text = best
+        ? '<div class=note>'+(zones[j].bounds[0]===zones[j].bounds[1]?'Am Level ':'Zwischen den Levels ')+
+          '<b>'+levels[j]+'</b> · '+turns[j]+' von '+n+' ('+pct(turns[j],n)+') · Engste Zone für '+
+          '<select aria-label="Mindestanteil der Umkehrpunkte" id="coverage" style="display:inline-block;margin:0;width:auto;padding:2px 4px;font:inherit">' +
+          Array.from({length:100},(_,i)=>i+1).map(v=>'<option value="'+v+'" '+(v===coverage?'selected':'')+'>'+v+' %</option>').join('') +
+          '</select> · <b>'+format(best.low)+(best.low===best.high?'':'–'+format(best.high))+' %</b> · '+
+          best.count+' von '+n+' ('+pct(best.count,n)+') · Breite '+format(best.width/1e10)+' Prozentpunkte</div>'
+        : '<p>Keine dokumentierten Umkehrpunkte für diese Auswahl.</p>'
       let tabs =
         '<nav>' +
         ['Retracement', 'Expansion']
@@ -852,9 +871,7 @@
         (levels.length
           ? '<div class=pan id=levelpan><div style="min-width:' +
             100 * levels.length +
-            'px"><h3>Wie viele erreichten das Level?</h3><p>Anteil an den bestätigten Angaben je Level</p>' +
-            curve(hits, bases, j) +
-            '<h3>Wo drehten die Wellen um?</h3><p>Anteil an allen dokumentierten Umkehrpunkten</p><div class=hist>' +
+            'px"><h3>Wo drehten die Wellen um?</h3><p>Anteil an allen dokumentierten Umkehrpunkten</p><div class=hist>' +
             turns
               .map(
                 (v, i) =>

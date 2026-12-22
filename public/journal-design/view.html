@@ -192,7 +192,7 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <div role="status" id="notice"></div>
 <div class="board"><div><h2>Wie habe ich mich gefühlt?</h2><div id="moods"></div></div><div><h2>Wiederkehrende Themen</h2><div id="topics"></div></div></div>
 <section><div class="line"><h2>Einträge pro Monat</h2><small>Monat auswählen für den Rückblick</small></div><div id="months"></div></section>
-<section><div class="line"><h2>Was ich mitnehme</h2><div class="keys"><button class="round" id="earlier" aria-label="Vorige Gedanken">‹</button><button class="round" id="later" aria-label="Weitere Gedanken">›</button></div></div><div id="notes"></div></section>
+<section><div class="line"><h2>Was ich mitnehme</h2><div class="keys"><button class="round" id="earlier" aria-label="Vorige Gedanken">‹</button><button class="round" id="later" aria-label="Weitere Gedanken">›</button></div></div><select id="category" aria-label="Merksätze filtern" style="width:auto;max-width:100%;margin-bottom:12px"><option value="">Alle Kategorien</option><option>Erkenntnis</option><option>Grundüberzeugung</option><option>Wichtiger Gedanke</option></select><div id="notes"></div></section>
 </main>
 <dialog id="editor" aria-labelledby="heading"><div class="line"><div><div class="kicker" id="step"></div><h2 id="heading"></h2></div><button class="round" id="exit" aria-label="Schließen">×</button></div><progress max="4"></progress><section id="binding" style="margin:10px 0">
 <input type="search" id="findTrade" placeholder="Depot, Symbol, Datum oder # suchen" aria-label="Trade suchen" style="width:100%;padding:9px;background:#101514;color:white;border:1px solid #485450">
@@ -207,8 +207,8 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <label>Was hat dich in dem Moment beschäftigt?<textarea id="thought" rows="2"></textarea></label>
 <small>Zum Diktieren unter Windows das Textfeld anklicken und Win + H drücken.</small></div>
 <div class="step"><label>Dein Text zum Überarbeiten<textarea id="summary" rows="5"></textarea></label>
-<p class="muted">Hier stehen deine eigenen Worte. KI-Schreibhilfe ist nur beim Verfassen neuer Einträge vorgesehen und in dieser Vorschau nicht verbunden.</p>
-<label>Was möchtest du dir merken?<textarea id="lesson" rows="2" placeholder="Optional"></textarea></label><label>Einordnen als<select id="type"><option>Erkenntnis</option><option>Grundüberzeugung</option><option>Wichtiger Gedanke</option></select></label></div>
+<label>Möchtest du etwas mitnehmen?<select id="type"><option value="">Nein, nur als Journaleintrag speichern</option><option>Erkenntnis</option><option>Grundüberzeugung</option><option>Wichtiger Gedanke</option></select></label>
+<small id="lessonHelp"></small><div id="takeaway" hidden><label>Mein Merksatz<textarea id="lesson" rows="2"></textarea></label></div></div>
 <div class="step"><p id="review"></p><small>Dein Text wird im Journal gespeichert. Das Bild dient nur zur Ansicht während des Schreibens.</small></div>
 </div></div><div id="error" role="alert"></div><footer class="line"><button id="back"></button><button class="primary" id="forward"></button></footer></dialog>
 <script>
@@ -279,11 +279,12 @@ function render(){
  const ns=months.map((_,i)=>entries.filter(e=>e.month===i).length);
  $('#months').innerHTML=ns.map((v,i)=>'<button aria-pressed="'+(month===i)+'" aria-label="'+months[i]+', '+v+' Einträge">'+v+'<i style="--level:'+v*65/Math.max(1,...ns)+'%"></i>'+months[i].slice(0,3)+'</button>').join('');
  all('#months button').forEach((b,i)=>b.onclick=()=>{month=month===i?-1:i;offset=0;render();all('#months button')[i].focus({preventScroll:true})});
- const notes=data.filter(e=>e.lesson).filter((e,i,a)=>!demo||a.findIndex(x=>x.lesson===e.lesson)===i);
- $('#notes').replaceChildren();if(!notes.length)$('#notes').innerHTML='<small>Noch keine Gedanken vorgemerkt.</small>';
+ const notes=data.filter(e=>e.lesson&&(!$('#category').value||(e.category||e.type)===$('#category').value)).filter((e,i,a)=>!demo||a.findIndex(x=>x.lesson===e.lesson)===i);
+ $('#notes').replaceChildren();if(!notes.length)$('#notes').innerHTML='<small>Keine Merksätze für diese Auswahl.</small>';
  for(const e of notes.slice(offset,offset+3)){const d=document.createElement('div'),l=document.createElement('small'),p=document.createElement('p');l.textContent=e.type;p.textContent=e.lesson;d.append(l,p);if(e.tradeId){const a=document.createElement('button');a.textContent='Verknüpften Eintrag öffnen';a.onclick=()=>window.top.location.assign('/journal?tradeId='+e.tradeId);d.append(a)};$('#notes').append(d)}
  $('#earlier').hidden=offset===0;$('#later').hidden=offset+3>=notes.length;
 }
+$('#category').onchange=()=>{offset=0;render()};
 $('#earlier').onclick=()=>{offset-=3;render()};$('#later').onclick=()=>{offset+=3;render()};
 function switchTo(d){selectedEntry=null;month=-1;offset=0;demo=d;$('#notice').textContent='';render()}
 $('#year').onclick=()=>switchTo(demo);$('#demo').onclick=()=>switchTo(true);$('#mine').onclick=()=>switchTo(false);
@@ -311,13 +312,20 @@ const ready=parent.journalReady.then(ok=>{
 })
 let step=0,attachment=null,url='',saving=false,lastText='',imageJob=0;
 const val=id=>$('#'+id).value.trim(),error=t=>$('#error').textContent=t;
+function updateLesson(){
+ const hints={'Erkenntnis':'Was hast du aus dieser Erfahrung gelernt?', 'Grundüberzeugung':'Welche Haltung leitet dich dauerhaft?', 'Wichtiger Gedanke':'Was möchtest du später noch einmal aufgreifen?'}
+ $('#takeaway').hidden=!val('type')
+ $('#lessonHelp').textContent=hints[val('type')]||'Dein Text bleibt im Eintrag und erscheint nicht unter „Was ich mitnehme“.'
+}
+$('#type').onchange=updateLesson
 function stage(i){
+ if(i===2)updateLesson()
  step=i;error('');all('.step').forEach((d,j)=>d.hidden=i!==j);
  $('progress').value=i+1;$('#step').textContent='Neuer Eintrag · '+(i+1)+' / 4';
  $('#heading').textContent=['Ein Bild hinzufügen','Dein Rückblick','Zusammenfassen','Noch einmal lesen'][i];
  $('#back').textContent=i?'Zurück':'Schließen';$('#forward').textContent=i===3?'Übernehmen':!i&&!attachment?'Ohne Bild weiter':'Weiter';
  if(i===2){const raw=[val('moment'),val('thought')].filter(Boolean).join('\n\n');if(!val('summary')||val('summary')===lastText)$('#summary').value=raw;lastText=raw}
- if(i===3)$('#review').textContent=[val('feeling')+' · '+val('theme'),val('summary'),val('lesson')?val('type')+' — '+val('lesson'):''].filter(Boolean).join('\n\n');
+ if(i===3)$('#review').textContent=[val('feeling')+' · '+val('theme'),val('summary'),val('type')&&val('lesson')?val('type')+' — '+val('lesson'):''].filter(Boolean).join('\n\n');
  editor.scrollTop=0
 }
 const {fit,enlarge,resetZoom}=parent.installViewer(document,editor);
@@ -340,7 +348,7 @@ function showHistory(){
  const box=$('#historyNotes')
  box.hidden=!list.length
  box.querySelector('summary').textContent='Bisherige Einträge · '+list.length
- box.querySelector('div').textContent=list.map(n=>new Date(n.date).toLocaleDateString('de-DE')+' · '+n.lesson).join('\n\n')
+ box.querySelector('div').textContent=list.map(n=>new Date(n.date).toLocaleDateString('de-DE')+' · '+(n.summary||n.lesson)).join('\n\n')
 }
 function fillTrades(){
  const words=findTrade.value.toLowerCase().trim().split(/\s+/)
@@ -374,6 +382,7 @@ $('#back').onclick=()=>{if(!saving)step?stage(step-1):closeDraft()};
 $('#forward').onclick=async()=>{
  if(saving)return;
  if(step===1&&!val('moment'))return error('Beschreibe den Moment kurz in eigenen Worten.');
+ if(step===2&&val('type')&&!val('lesson'))return error('Ergänze einen Merksatz oder wähle „Nein“.');
  if(step===2&&!val('summary'))return error('Bitte einen Text für deinen Eintrag ergänzen.');
  if(step<3)return stage(step+1);
  saving=true;$('#forward').disabled=true;
@@ -383,11 +392,12 @@ $('#forward').onclick=async()=>{
  const now=new Date(),record={year:now.getFullYear(),month:now.getMonth(),date:now.toISOString(),tradeId:Number(choose.value)||null,attachment};
  for(const id of ['moment','thought','feeling','theme','summary','lesson','type'])record[id]=val(id);
 
+ if(!record.type)record.lesson='';
  const {attachment:preview,...text}=record;
  const result=await fetch('/journal/personal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text)});
  if(!result.ok)throw Error();
  if(linkedId){dirtyNote=false;parent.finishWriter(true);return}
- dirtyNote=false;year=text.year;yearPicker.value=year;own.unshift(text);switchTo(false);$('#notice').textContent='Eintrag im Journal gespeichert.';editor.close();editor.querySelectorAll('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''});lastText='';setImage(null,'')
+ dirtyNote=false;year=text.year;yearPicker.value=year;own.unshift(text);$('#category').value='';switchTo(false);$('#notice').textContent='Eintrag im Journal gespeichert.';editor.close();editor.querySelectorAll('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''});lastText='';setImage(null,'')
  }catch{error('Speichern fehlgeschlagen. Dein Entwurf bleibt in diesem Fenster erhalten.')}finally{saving=false;$('#forward').disabled=false}
 };
 

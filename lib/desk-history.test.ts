@@ -29,6 +29,7 @@ test('desk history includes linked records and inactive selections but excludes 
         ('a',1,now(),'assistant_interpretation','Beleg',NULL,NULL,NULL,NULL,'[]'),
         ('a',2,now(),'user_note','Zweiter Beleg',NULL,NULL,NULL,NULL,'[]'),
         ('a',NULL,now(),'user_note','Text',NULL,NULL,NULL,'Test','["ignore:source","journal:theme:Archiv","journal:feeling:Ruhig","journal:type:Notiz","journal:theme:Zweitwert"]'),
+        ('a',1,now(),'user_note','Kommentar',NULL,NULL,NULL,'Merksatz','["journal:type:Erkenntnis"]'),
         ('b',NULL,now(),'user_note','private',NULL,NULL,NULL,NULL,'[]');
     `)
     await pg.exec(readFileSync('drizzle/0062_desk_trade_archive.sql','utf8'))
@@ -37,14 +38,15 @@ test('desk history includes linked records and inactive selections but excludes 
     expect(result.accounts).toHaveLength(2)
     expect(result.rows).toHaveLength(2)
     const entries=await (await journal()).json()
-    expect(entries).toHaveLength(3)
-    expect(entries).toContainEqual(expect.objectContaining({tradeId:2,lesson:'Zweiter Beleg'}))
-    expect(entries).toContainEqual(expect.objectContaining({tradeId:null,theme:'Archiv',feeling:'Ruhig',type:'Notiz',lesson:'Text\n\nTest'}))
-    expect(entries).toContainEqual(expect.objectContaining({tradeId:1,lesson:'Beleg'}))
+    expect(entries).toHaveLength(4)
+    expect(entries).toContainEqual(expect.objectContaining({tradeId:2,lesson:'',summary:'Zweiter Beleg'}))
+    expect(entries).toContainEqual(expect.objectContaining({tradeId:null,theme:'Archiv',feeling:'Ruhig',type:'Notiz',lesson:'',summary:'Text\n\nTest'}))
+    expect(entries).toContainEqual(expect.objectContaining({tradeId:1,lesson:'',summary:'Beleg'}))
+    expect(entries).toContainEqual(expect.objectContaining({tradeId:1,category:'Erkenntnis',lesson:'Merksatz',summary:'Kommentar\n\nMerksatz'}))
     expect(JSON.stringify({entries,result})).not.toContain('private')
     await pg.exec("INSERT INTO desk_trade_archive(trade_id,owner_id) VALUES (1,'a')")
     expect((await (await trades()).json()).rows).toHaveLength(1)
-    expect(await (await journal()).json()).toHaveLength(3)
+    expect(await (await journal()).json()).toHaveLength(4)
     user='b'
     expect((await (await trades()).json()).rows).toHaveLength(1)
     expect(await (await journal()).json()).toHaveLength(1)

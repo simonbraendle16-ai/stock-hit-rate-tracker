@@ -69,7 +69,7 @@ it.skipIf(!process.env.DESK_PG_BIN)('isolates two signed-in owners across Desk v
     await pool.query(`INSERT INTO portfolio(id,"userId",name,kind,currency,"startCapital") VALUES ($1,$2,$3,'echtgeld','EUR',1000)`,[i+1,id,name])
     await pool.query('INSERT INTO user_settings("userId",currency) VALUES ($1,$2)',[id,'EUR'])
     await pool.query(`INSERT INTO fibonacci_observation(id,"userId","stockId","observedOn","measurementKind") VALUES (gen_random_uuid(),$1,$2,$3,'retracement')`,[id,i+1,i?'2026-02-01':'2026-01-01'])
-    const result=await journal.POST(new Request('http://localhost:3000/journal/personal',{method:'POST',headers:{'content-type':'application/json','sec-fetch-site':'same-origin'},body:JSON.stringify({summary:name,lesson:name,theme:name,feeling:name,type:name,userId:users[1-i].id})}))
+    const result=await journal.POST(new Request('http://localhost:3000/journal/personal',{method:'POST',headers:{'content-type':'application/json','sec-fetch-site':'same-origin'},body:JSON.stringify({summary:name,lesson:i?"Merksatz":"",theme:name,feeling:name,type:i?"Erkenntnis":"",userId:users[1-i].id})}))
     expect(result.status).toBe(201)
     const {date}=await (await daily.GET(new NextRequest(endpoint,{headers}))).json()
     const update=()=>daily.PATCH(new NextRequest(endpoint,{method:'PATCH',headers:{cookie:headers.get('cookie')!,'content-type':'application/json'},body:JSON.stringify({date,answers:[i,i,i],states:[i],revision:0,userId:users[1-i].id})}))
@@ -78,6 +78,9 @@ it.skipIf(!process.env.DESK_PG_BIN)('isolates two signed-in owners across Desk v
     await pool.query(`INSERT INTO trade(id,"userId","portfolioId",ticker,"createdAt",status) VALUES ($1,$2,$1,$3,now(),'planned')`,[i+1,id,name])
    })))
    await Promise.all([...users,...users].map(({name,headers})=>context.run(headers,async()=>{
+    const [entry]=await (await journal.GET()).json()
+    expect(entry.summary).toContain(name)
+    expect(entry.lesson).toBe(name==='alpha'?'':'Merksatz')
     const sheet=await (await daily.GET(new NextRequest(endpoint,{headers}))).json()
     expect(sheet.states).toEqual([name==='alpha'?0:1])
     expect(sheet.revision).toBe(1)

@@ -1,5 +1,5 @@
 import type { FibEvidence } from './fibonacci'
-import { STRUCTURES, structureCode, DURATION_CLASSES, RESEARCH_LEVELS } from './fibonacci-catalogue'
+import { STRUCTURES, structureCode, DURATION_CLASSES } from './fibonacci-catalogue'
 import { waveVariant } from './fibonacci-wave-variants'
 import { waveDurationFromDays } from './fibonacci-wave-duration'
 
@@ -27,27 +27,6 @@ export function deskWave(row: Source) {
   const turn = eligible && e.reversalLocation === 'at_level' && zone && zone[0] === zone[1] ? zone[0] : null
   const between =
     eligible && e.reversalLocation === 'between_levels' && zone && zone[0] < zone[1] ? zone : null
-  const hits = eligible
-    ? [
-        ...new Set(
-          [...(e.reachedLevels ?? []), e.keyFibLevel, turn].filter((v): v is number => typeof v === 'number'),
-        ),
-      ]
-    : []
-  const misses = eligible
-    ? [
-        ...new Set([
-          ...(e.missedLevels ?? []),
-          ...RESEARCH_LEVELS.filter(
-            (l) =>
-              e.targetContact === 'not_reached' &&
-              e.targetZone &&
-              l >= e.targetZone[0] &&
-              l <= e.targetZone[1],
-          ),
-        ]),
-      ]
-    : []
   const duration = waveDurationFromDays(e.durationDays) ?? e.durations?.wave
   const bucket = DURATION_CLASSES.find(([id]) => id === duration?.bucket)
   const label = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 12 }) + ' %'
@@ -82,8 +61,6 @@ export function deskWave(row: Source) {
         } as Record<string, string>
       )[row.status] ?? unknown,
     eligible,
-    hits,
-    misses,
     turn,
     between,
     approximate: e.reversalPrecision === 'approximate',

@@ -36,7 +36,9 @@ export async function GET(req?: Request) {
     const field = (name:string) => (refs??[]).find(s=>s.startsWith('journal:'+name+':'))?.split(':')[2]
     const type = kind==='assistant_interpretation'?'Assistenzinterpretation':field('type') || 'Persönliche Notiz'
     const text = [...new Set([situation,intention,action,thoughts,lesson].filter(Boolean))].join('\n\n')
-    return {date:time,year,month:month-1,lesson:text,tradeId,theme:field('theme'),feeling:field('feeling'),type:tradeId?type+' · #'+tradeId:type}
+    return {date:time,year,month:month-1,summary:text,
+      lesson:['Erkenntnis','Wichtiger Gedanke','Grundüberzeugung'].includes(type) ? lesson?.trim() || '' : '',
+      category:type,tradeId,theme:field('theme'),feeling:field('feeling'),type:tradeId?type+' · #'+tradeId:type}
   }),{headers:{'Cache-Control':'private, no-store'}})
 }
 
