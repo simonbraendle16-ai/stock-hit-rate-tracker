@@ -1,3 +1,4 @@
+import { psychologyRef, readPsychology } from '@/lib/journal-psychology'
 import { headers } from 'next/headers'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
@@ -25,9 +26,9 @@ export async function GET(req?: Request) {
   }
   const rows = await db.select({time:journalEntry.occurredAt, lesson:journalEntry.reflection,
     kind:journalEntry.kind, tradeId:journalEntry.tradeId, situation:journalEntry.situation, intention:journalEntry.intention, action:journalEntry.action, thoughts:journalEntry.thoughts,
-    // Only the three display tags belong in this projection.
+    // Only the journal display tags and versioned associations belong in this projection.
     refs:sql<string[]>`jsonb_path_query_array(${journalEntry.sourceRefs},
-      '$[*] ? (@ starts with "journal:theme:" || @ starts with "journal:feeling:" || @ starts with "journal:type:")')`
+      '$[*] ? (@ starts with "journal:theme:" || @ starts with "journal:feeling:" || @ starts with "journal:type:" || @ starts with "journal:psych:v1:")')`
   }).from(journalEntry)
     .where(eq(journalEntry.userId,id))
     .orderBy(desc(journalEntry.occurredAt))
@@ -36,7 +37,7 @@ export async function GET(req?: Request) {
     const field = (name:string) => (refs??[]).find(s=>s.startsWith('journal:'+name+':'))?.split(':')[2]
     const type = kind==='assistant_interpretation'?'Assistenzinterpretation':field('type') || 'Persönliche Notiz'
     const text = [...new Set([situation,intention,action,thoughts,lesson].filter(Boolean))].join('\n\n')
-    return {date:time,year,month:month-1,summary:text,
+    return {date:time,psychology:readPsychology(refs ?? []),day:Number(day(time).slice(-2)),year,month:month-1,summary:text,
       lesson:['Erkenntnis','Wichtiger Gedanke','Grundüberzeugung'].includes(type) ? lesson?.trim() || '' : '',
       category:type,tradeId,theme:field('theme'),feeling:field('feeling'),type:tradeId?type+' · #'+tradeId:type}
   }),{headers:{'Cache-Control':'private, no-store'}})
@@ -60,6 +61,7 @@ export async function POST(req: Request) {
       if(typeof data[k] !== 'string' || data[k].length>100) throw Error()
       return 'journal:'+k+':'+data[k]
     })
+    if (data.psychology !== undefined) sourceRefs.push(psychologyRef(data.psychology))
     input=normalizeJournalInput({tradeId:data.tradeId,situation:data.moment || data.summary,thoughts:data.thought,
       reflection:data.lesson,sourceRefs})
     if(typeof data.summary !== 'string' || !data.summary.trim() || data.summary.length>4000) throw Error()

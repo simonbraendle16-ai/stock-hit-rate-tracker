@@ -168,7 +168,7 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
  .mood-legend p,.mood-legend small{display:block;font-size:14px;margin:6px 0;color:#ddd}
 }
 
-</style></head><body data-page="5"><button id="toggle" aria-label="Seitenleiste schließen" aria-controls="nav"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M9 3v18"/></svg></button>
+</style><link rel="stylesheet" href="psychology.css"></head><body data-page="5"><button id="toggle" aria-label="Seitenleiste schließen" aria-controls="nav"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M9 3v18"/></svg></button>
 <aside id="nav"><div class="logo"><svg viewBox="0 0 60 64"><path d="M30 2v14m-6-8h12M13 57V34Q13 27 30 16Q47 27 47 34V57M23 57V44Q30 31 37 44V57M4 57V30l8-5M56 57V30l-8-5"/></svg>The Trading Desk</div>
 <a href="Stock-Market.html"><svg viewBox="0 0 24 24"><path d="M2 11L12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg>Startseite</a>
 <a href="Watchlist.html"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Watchlist</a><a href="Daily-Sheet.html"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>Daily Sheet</a><a href="Wellen-Entwuerfe.html"><svg viewBox="0 0 24 24"><path d="M1 12Q6 1 12 12T23 12M1 18Q6 7 12 18T23 18"/></svg>Wellen</a><a class="active" href="#top" aria-current="page"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 4v16m3-11h4m-4 4h3"/></svg>Journal</a><div class="foot">Leitfarbe<div id="palette" role="group" aria-label="Leitfarbe"><button title="Türkis" data-color="mint" style="--swatch:#36ffe5"></button><button title="Eisblau" data-color="blue" style="--swatch:#65cdff"></button><button title="Violett" data-color="purple" style="--swatch:#bd98ff"></button></div>Lokale Vorschau</div></aside>
@@ -190,7 +190,7 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <div class="gallery"><button class="round" id="prev" aria-label="Vorheriges Bild">‹</button><div id="caption" aria-live="polite"></div><button class="round" id="pause" title="Bildwechsel pausieren" aria-label="Bildwechsel pausieren">Ⅱ</button><button class="round" id="next" aria-label="Nächstes Bild">›</button></div></header>
 <div class="line top"><div class="line"><h2>Mein Rückblick</h2><button id="year"></button></div><div class="seg"><button id="demo">Beispieldaten</button><button id="mine">Meine Einträge</button></div></div>
 <div role="status" id="notice"></div>
-<div class="board"><div><h2>Wie habe ich mich gefühlt?</h2><div id="moods"></div></div><div><h2>Wiederkehrende Themen</h2><div id="topics"></div></div></div>
+<div id="psych"><div class="flex spread"><div id="tabs" class="flex"></div><select id="psychMonth" aria-label="Monat"></select></div><small id="coverage"></small><div id="plot"></div></div>
 <section><div class="line"><h2>Einträge pro Monat</h2><small>Monat auswählen für den Rückblick</small></div><div id="months"></div></section>
 <section><div class="line"><h2>Was ich mitnehme</h2><div class="keys"><button class="round" id="earlier" aria-label="Vorige Gedanken">‹</button><button class="round" id="later" aria-label="Weitere Gedanken">›</button></div></div><select id="category" aria-label="Merksätze filtern" style="width:auto;max-width:100%;margin-bottom:12px"><option value="">Alle Kategorien</option><option>Erkenntnis</option><option>Grundüberzeugung</option><option>Wichtiger Gedanke</option></select><div id="notes"></div></section>
 </main>
@@ -202,15 +202,16 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <div id="tools"><button id="minus" aria-label="Verkleinern">−</button><output id="scale"></output><button id="plus" aria-label="Vergrößern">＋</button><button id="actual">1:1</button><button id="fit">Einpassen</button><button id="expand">⛶ Großansicht</button></div>
 <div id="viewport" tabindex="0" aria-label="Bild mit der Maus verschieben oder mit dem Mausrad zoomen"><img id="picture" alt="Angehängtes Bild" draggable="false"></div></div><div id="fields">
 <div class="step"><p>Dein Bild bleibt beim Schreiben neben deinen Notizen sichtbar. Du kannst es mit dem Mausrad vergrößern und mit der Maus verschieben.</p><input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp"><button id="drop"><img hidden id="preview" alt="Bildanhang"><span>Bild wählen, hier ablegen oder mit Strg + V einfügen</span></button><button id="remove" hidden>Bild entfernen</button><p class="muted">Optional · PNG, JPG oder WebP bis 10 MB</p></div>
-<div class="step"><label>Was ist passiert?<textarea id="moment" rows="3" placeholder="Ein paar eigene Worte reichen …"></textarea></label>
-<div class="keys"><label>Wie hast du dich gefühlt?<select id="feeling"></select></label><label>Welches Thema passt?<select id="theme"></select></label></div>
+<div class="step"><div id="options"></div><div id="words"><label>Was ist passiert?<textarea id="moment" rows="3" placeholder="Ein paar eigene Worte reichen …"></textarea></label>
 <label>Was hat dich in dem Moment beschäftigt?<textarea id="thought" rows="2"></textarea></label>
-<small>Zum Diktieren unter Windows das Textfeld anklicken und Win + H drücken.</small></div>
+<small>Zum Diktieren unter Windows das Textfeld anklicken und Win + H drücken.</small></div></div>
 <div class="step"><label>Dein Text zum Überarbeiten<textarea id="summary" rows="5"></textarea></label>
 <label>Möchtest du etwas mitnehmen?<select id="type"><option value="">Nein, nur als Journaleintrag speichern</option><option>Erkenntnis</option><option>Grundüberzeugung</option><option>Wichtiger Gedanke</option></select></label>
 <small id="lessonHelp"></small><div id="takeaway" hidden><label>Mein Merksatz<textarea id="lesson" rows="2"></textarea></label></div></div>
 <div class="step"><p id="review"></p><small>Dein Text wird im Journal gespeichert. Das Bild dient nur zur Ansicht während des Schreibens.</small></div>
 </div></div><div id="error" role="alert"></div><footer class="line"><button id="back"></button><button class="primary" id="forward"></button></footer></dialog>
+<dialog id="journalDetails"><div class="line"><h2 id="detailTitle"></h2><button class="round" aria-label="Schließen" onclick="this.closest('dialog').close()">×</button></div><div id="detailList"></div></dialog>
+<script src="psychology.js"></script>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 function pref(){}
@@ -249,13 +250,15 @@ show(Math.floor(Math.random()*photoList.length));
 $('#next').onclick=()=>show(at+1);$('#prev').onclick=()=>show(at-1);
 $('#pause').onclick=()=>{paused=!paused;const b=$('#pause');b.textContent=paused?'▶':'Ⅱ';b.title=paused?'Bildwechsel fortsetzen':'Bildwechsel pausieren';b.setAttribute('aria-label',b.title);schedule()};
 document.addEventListener('visibilitychange',schedule);editor.addEventListener('close',schedule);
-document.addEventListener('keydown',e=>{if(!editor.open&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(at+(e.key==='ArrowRight'?1:-1))}});
-const moods=['Ruhig','Zuversichtlich','Unruhig','Erschöpft','Nachdenklich','Zufrieden','Unsicher','Andere'],topics=['Konzentration','Geduld','Erwartungen','Pausen','Selbstvertrauen','Routinen','Andere'],months='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
-for(const [id,list] of [['feeling',moods],['theme',topics]])for(const v of ['Ohne Angabe',...list])$('#'+id).add(new Option(v,v));
-const examples=parent.journalSamples;
+document.addEventListener('keydown',e=>{if(!editor.open&&!$("#journalDetails").open&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(at+(e.key==='ArrowRight'?1:-1))}});
+const months='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ')
+const examples=parent.journalSamples
+psychology.samples(examples)
+const monthSelect=$('#psychMonth')
+;['Gesamtes Jahr',...months].forEach((name,i)=>monthSelect.add(new Option(name,i-1)))
+monthSelect.onchange=()=>{month=Number(monthSelect.value);offset=0;render()}
 let own=[],demo=false,month=-1,offset=0,selectedEntry=null;
 let year=new Date().getFullYear();
-function distribution(rows,key){const counts=new Map();for(const r of rows){const keyName=(key==='theme'?topics:moods).includes(r[key])?r[key]:'Ohne Angabe';counts.set(keyName,(counts.get(keyName)||0)+1)}return [...counts].sort((a,b)=>b[1]-a[1])}
 function render(){
  const entries=demo?examples:own.filter(e=>e.year===year),data=entries.filter(e=>month<0||month===e.month),n=data.length;
  $('#sampleNote')?.remove();
@@ -271,11 +274,9 @@ function render(){
  $('#period').textContent=(demo?'Beispieldaten':'Meine Einträge')+' · '+(month<0?'':months[month]+' ')+(demo?2026:year);
  $('#count').textContent=n+(n===1?' Reflexion':' Reflexionen')+'  ·  '+data.filter(r=>r.lesson).length+(data.filter(r=>r.lesson).length===1?' festgehaltener Gedanke':' festgehaltene Gedanken');
  $('#year').textContent=month<0?'':months[month]+' ×';$('#year').hidden=month<0;
- const empty='<p class="empty">Noch keine Einträge in diesem Zeitraum.</p>';
- let pos=0,dist=distribution(data,'feeling');
- const arcs=dist.map(([,v])=>{const len=100*v/n,seg='<circle r="51" cx="60" cy="60" pathLength="100" fill="none" stroke="var(--a)" stroke-width="10" stroke-dasharray="'+(len-Math.min(.65,len*.18))+' 100" stroke-dashoffset="-'+pos+'"/>';pos+=len;return seg}).join('');
- $('#moods').innerHTML=n?'<div class="mood"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true">'+arcs+'</svg><div><strong>'+n+'</strong><small>Gesamt</small></div></div><div class="legend">'+dist.map(([k,v])=>'<div><i></i>'+k+'<b>'+v+'</b><small>'+Math.round(100*v/n)+' %</small></div>').join('')+'</div></div>':empty;
- $('#topics').innerHTML=n?distribution(data,'theme').map(([k,v])=>'<div class="barrow"><span>'+k+'</span><span>'+v+'</span></div><div class="track"><i style="width:'+100*v/n+'%"></i></div>').join(''):empty;
+ monthSelect.value=month
+ yearPicker.hidden=demo
+ psychology.render(data,demo?2026:year,month)
  const ns=months.map((_,i)=>entries.filter(e=>e.month===i).length);
  $('#months').innerHTML=ns.map((v,i)=>'<button aria-pressed="'+(month===i)+'" aria-label="'+months[i]+', '+v+' Einträge">'+v+'<i style="--level:'+v*65/Math.max(1,...ns)+'%"></i>'+months[i].slice(0,3)+'</button>').join('');
  all('#months button').forEach((b,i)=>b.onclick=()=>{month=month===i?-1:i;offset=0;render();all('#months button')[i].focus({preventScroll:true})});
@@ -325,8 +326,9 @@ function stage(i){
  $('#heading').textContent=['Ein Bild hinzufügen','Dein Rückblick','Zusammenfassen','Noch einmal lesen'][i];
  $('#back').textContent=i?'Zurück':'Schließen';$('#forward').textContent=i===3?'Übernehmen':!i&&!attachment?'Ohne Bild weiter':'Weiter';
  if(i===2){const raw=[val('moment'),val('thought')].filter(Boolean).join('\n\n');if(!val('summary')||val('summary')===lastText)$('#summary').value=raw;lastText=raw}
- if(i===3)$('#review').textContent=[val('feeling')+' · '+val('theme'),val('summary'),val('type')&&val('lesson')?val('type')+' — '+val('lesson'):''].filter(Boolean).join('\n\n');
- editor.scrollTop=0
+ if(i===3)$('#review').textContent=[psychology.review(),val('summary'),val('type')&&val('lesson')?val('type')+' — '+val('lesson'):''].filter(Boolean).join('\n\n');
+ if(i===1)psychology.show()
+ $('#fields').scrollTop=0;editor.scrollTop=0
 }
 const {fit,enlarge,resetZoom}=parent.installViewer(document,editor);
 function setImage(f,u){if(url)URL.revokeObjectURL(url);url=u;attachment=f;for(const img of all('dialog img')){img.hidden=!f;if(f)img.src=u;else img.removeAttribute('src')}$('#remove').hidden=!f;$('#drop span').textContent=f?'Bild wechseln':'Bild wählen, hier ablegen oder mit Strg + V einfügen';$('#viewer').hidden=!f;editor.classList.toggle('withPic',!!f);resetZoom();$('#file').value='';stage(0)}
@@ -378,9 +380,10 @@ async function loadTrades(){
 window.closeWriter=()=>{if(!saving)closeDraft()}
 $('#new').onclick=()=>{choose.replaceChildren(new Option('Ohne Trade',''));$('#historyNotes').hidden=true;findTrade.value='';findTrade.hidden=!!linkedId;editor.showModal();schedule();stage(0);loadTrades()};
 $('#exit').onclick=()=>{if(!saving)closeDraft()};editor.oncancel=e=>{if(saving||editor.classList.contains('large')){e.preventDefault();if(!saving)enlarge()}};
-$('#back').onclick=()=>{if(!saving)step?stage(step-1):closeDraft()};
+$('#back').onclick=()=>{if(!saving){if(step===1&&psychology.back())return;step?stage(step-1):closeDraft()}};
 $('#forward').onclick=async()=>{
  if(saving)return;
+ if(step===1&&psychology.advance())return;
  if(step===1&&!val('moment'))return error('Beschreibe den Moment kurz in eigenen Worten.');
  if(step===2&&val('type')&&!val('lesson'))return error('Ergänze einen Merksatz oder wähle „Nein“.');
  if(step===2&&!val('summary'))return error('Bitte einen Text für deinen Eintrag ergänzen.');
@@ -389,15 +392,16 @@ $('#forward').onclick=async()=>{
  try{
  if(!await ready)throw Error();
  if((linkedId && Number(choose.value)!==linkedId)||(findTrade.value && !choose.value))return error('Bitte den Trade auswählen oder die Suche leeren.')
- const now=new Date(),record={year:now.getFullYear(),month:now.getMonth(),date:now.toISOString(),tradeId:Number(choose.value)||null,attachment};
- for(const id of ['moment','thought','feeling','theme','summary','lesson','type'])record[id]=val(id);
+ const now=new Date(),[yy,mm,dd]=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(now).split('-').map(Number),record={year:yy,day:dd,month:mm-1,date:now.toISOString(),tradeId:Number(choose.value)||null,attachment};
+ for(const id of ['moment','thought','summary','lesson','type'])record[id]=val(id);
 
+ record.psychology=psychology.value();record.feeling=record.theme='Ohne Angabe';
  if(!record.type)record.lesson='';
  const {attachment:preview,...text}=record;
  const result=await fetch('/journal/personal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text)});
  if(!result.ok)throw Error();
  if(linkedId){dirtyNote=false;parent.finishWriter(true);return}
- dirtyNote=false;year=text.year;yearPicker.value=year;own.unshift(text);$('#category').value='';switchTo(false);$('#notice').textContent='Eintrag im Journal gespeichert.';editor.close();editor.querySelectorAll('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''});lastText='';setImage(null,'')
+ psychology.reset();dirtyNote=false;year=text.year;yearPicker.value=year;own.unshift(text);$('#category').value='';switchTo(false);$('#notice').textContent='Eintrag im Journal gespeichert.';editor.close();editor.querySelectorAll('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''});lastText='';setImage(null,'')
  }catch{error('Speichern fehlgeschlagen. Dein Entwurf bleibt in diesem Fenster erhalten.')}finally{saving=false;$('#forward').disabled=false}
 };
 
@@ -431,14 +435,14 @@ editor.addEventListener('input',()=>dirtyNote=true)
 window.deskDirty=()=>dirtyNote||!!attachment
 function closeDraft(){
  if(window.deskDirty()&&!confirm('Entwurf verwerfen?'))return
- dirtyNote=false;imageJob++;editor.close();if(linkedId)parent.finishWriter(false)
+ psychology.reset();dirtyNote=false;imageJob++;editor.close();if(linkedId)parent.finishWriter(false)
  editor.querySelectorAll('textarea,select').forEach(el=>{if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=''})
  lastText='';editor.classList.remove('large');setImage(null,'')
 }
 editor.oncancel=e=>{e.preventDefault();if(!saving)editor.classList.contains('large')?enlarge():closeDraft()}
 if(linkedId)$('#new').click()
 window.deskTarget=({key})=>{
- if(typeof key==='object'){if(key.own)switchTo(false);selectedEntry=key.own?own.find(e=>e.date===key.id):examples[key.id]}else selectedEntry=examples.find(entry=>entry.symbol===key);
+ if(typeof key==='object'){if(key.own){year=own.find(e=>e.date===key.id)?.year||year;yearPicker.value=year;switchTo(false)}selectedEntry=key.own?own.find(e=>e.date===key.id):examples[key.id]}else selectedEntry=examples.find(entry=>entry.symbol===key);
  if(!selectedEntry)return;
  month=selectedEntry.month;offset=0;render();
  const box=$('#sampleNote');box.focus({preventScroll:true});box.scrollIntoView({block:'center',behavior:'instant'});
