@@ -16,7 +16,8 @@ export function ImportedExecutionCard({t}:{t:TradeRow}) {
     <dl className="grid grid-cols-2 gap-2 text-sm">
       <div><dt className="text-muted-foreground">Einstieg</dt><dd>{e.openPrice} · {date(e.openTime)}</dd></div>
       <div><dt className="text-muted-foreground">Ausstieg</dt><dd>{e.closeTime?`${e.closePrice} · ${date(e.closeTime)}`:'Noch offen'}</dd></div>
-      {e.closeTime && e.broker==='e8_terminal' && <div><dt>Netto offen</dt><dd>{e.reportedPnl == null ? 'Keine Abrechnung' : 'E8 P&L '+formatMoney(e.reportedPnl,e.currency)}</dd></div>}
+      {e.closeTime && e.broker!=='match_trader' && e.net!=null && <div><dt>Netto inkl. Kosten</dt><dd>{formatMoney(e.net,e.currency)}</dd></div>}
+      {e.closeTime && e.broker==='e8_terminal' && e.net==null && <div><dt>Netto offen</dt><dd>{e.reportedPnl == null ? 'Keine Abrechnung' : 'E8 P&L '+formatMoney(e.reportedPnl,e.currency)}</dd></div>}
       {e.closeTime && e.broker==='match_trader' && <><div><dt className="text-muted-foreground">Brutto</dt><dd>{formatMoney(e.gross!,e.currency)}</dd></div>
         <div><dt className="text-muted-foreground">Netto inkl. Kosten</dt><dd className={e.net!<0?'text-destructive':'text-positive'}>{formatMoney(e.net!,e.currency)}</dd></div>
         <div><dt className="text-muted-foreground">Provision</dt><dd>{formatMoney(e.commission!,e.currency)}</dd></div>

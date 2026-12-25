@@ -80,7 +80,7 @@ $('#search').onclick=()=>{
 async function load(){
  let docs=[]
  try{
-  const result=await fetch('/archiv/documents',{cache:'no-store'})
+  const result=await fetch('/archiv/documents?results=1',{cache:'no-store'})
   if(!result.ok)throw Error()
   docs=await result.json()
   for(const item of docs)item.search=[item.title,item.dateLabel,item.subtitle,item.text,item.symbol].join(' ').toLowerCase()

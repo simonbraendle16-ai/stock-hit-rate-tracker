@@ -123,13 +123,17 @@ function openDoc(d,previous){
  if(d.kind===2 && /^t[1-9]\d*$/.test(d.id)){
   const id=Number(d.id.slice(1))
   const existing=d.links.filter(key=>byId.get(key)?.kind===1).length
-  const label=()=>'Alle Einträge ansehen ('+(existing+(newNotes.get(id)||0))+')'
+  const label=()=>'Trade-Akte öffnen ('+(existing+(newNotes.get(id)||0))+')'
   const overview=button(label(),()=>top.location.assign('/journal?tradeId='+id),'related')
   const saved=()=>{
    newNotes.set(id,(newNotes.get(id)||0)+1)
    overview.textContent=label()
   }
   rel.append(button('Eintrag schreiben',()=>writeTrade(id,saved),'related'),overview)
+ }
+ if(d.kind!==2){
+  const key=d.links.find(k=>/^t[1-9]\d*$/.test(k))
+  if(key)rel.append(button('Trade-Akte #'+key.slice(1),()=>top.location.assign('/journal?tradeId='+key.slice(1)),'related'))
  }
  const direct=d.links.map(id=>byId.get(id)).filter(Boolean)
  const same=d.symbol?docs.filter(x=>x.symbol===d.symbol&&x!==d&&!d.links.includes(x.id)):[]

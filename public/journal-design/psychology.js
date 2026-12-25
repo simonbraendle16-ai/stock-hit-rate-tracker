@@ -82,11 +82,12 @@ const psychology = (() => {
     for (const r of rows) {
       const item = part(list, 'journalItem')
       part(item, 'kicker', r.d + '.' + r.m + '.' + year + ' · ' + r.type)
+      if (r.tradeLabel) part(item, 'kicker', r.tradeLabel)
       part(item, '', r.t)
       for (const [k, v] of Object.entries(r.a)) part(item, '', F[k] + ' → ' + v.map((i) => E[i]).join(', '))
       part(item, '', r.s.map((i) => S[i]).join(' · '))
       if (r.tradeId)
-        btn(item, 'Trade #' + r.tradeId, () => window.top.location.assign('/journal?tradeId=' + r.tradeId))
+        btn(item, 'Trade-Akte #' + r.tradeId, () => window.top.location.assign('/journal?tradeId=' + r.tradeId))
     }
     $('#journalDetails').showModal()
   }
@@ -534,7 +535,7 @@ const psychology = (() => {
           m: e.month + 1,
           t: e.summary || e.lesson,
           type: e.type,
-          tradeId: e.tradeId,
+          tradeId: e.tradeId, tradeLabel: e.tradeLabel,
         }))
       selected = null
       err = -1

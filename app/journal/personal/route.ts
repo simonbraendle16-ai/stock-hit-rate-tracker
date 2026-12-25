@@ -1,3 +1,4 @@
+import { bundles } from '@/lib/journal-trade'
 import { psychologyRef, readPsychology } from '@/lib/journal-psychology'
 import { headers } from 'next/headers'
 import { auth } from '@/lib/auth'
@@ -20,8 +21,9 @@ export async function GET(req?: Request) {
       opened:trade.openedAt,closed:trade.closedAt,created:trade.createdAt}).from(trade)
       .leftJoin(portfolio,and(eq(portfolio.id,trade.portfolioId),eq(portfolio.userId,id)))
       .where(eq(trade.userId,id)).orderBy(desc(trade.id))
+    const results = new URL(req.url).searchParams.has('results') ? await bundles(id,options.map(t=>t.id)) : undefined
     return Response.json(options.map(t=>({id:t.id,label:[
-      '#'+t.id,t.depot,t.ticker,t.status,...new Set([day(t.opened??t.created),...(t.closed?[day(t.closed)]:[])].map(d=>d.split('-').reverse().join('.')))
+      '#'+t.id,t.depot,t.ticker,t.status,t.status==='abgeschlossen'?results?.get(t.id)?.result:undefined,...new Set([day(t.opened??t.created),...(t.closed?[day(t.closed)]:[])].map(d=>d.split('-').reverse().join('.')))
     ].filter(Boolean).join(' · ')})),{headers:{'Cache-Control':'private, no-store'}})
   }
   const rows = await db.select({time:journalEntry.occurredAt, lesson:journalEntry.reflection,
@@ -32,12 +34,14 @@ export async function GET(req?: Request) {
   }).from(journalEntry)
     .where(eq(journalEntry.userId,id))
     .orderBy(desc(journalEntry.occurredAt))
+  const records = req && new URL(req.url).searchParams.has('results')
+    ? await bundles(id,[...new Set(rows.flatMap(r=>r.tradeId?[r.tradeId]:[]))]) : undefined
   return Response.json(rows.map(({time,lesson,refs,kind,tradeId,situation,intention,action,thoughts}) => {
     const [year,month] = day(time).split('-').map(Number)
     const field = (name:string) => (refs??[]).find(s=>s.startsWith('journal:'+name+':'))?.split(':')[2]
     const type = kind==='assistant_interpretation'?'Assistenzinterpretation':field('type') || 'Persönliche Notiz'
     const text = [...new Set([situation,intention,action,thoughts,lesson].filter(Boolean))].join('\n\n')
-    return {date:time,psychology:readPsychology(refs ?? []),day:Number(day(time).slice(-2)),year,month:month-1,summary:text,
+    return {tradeLabel:tradeId?records?.get(tradeId)?.label:undefined,date:time,psychology:readPsychology(refs ?? []),day:Number(day(time).slice(-2)),year,month:month-1,summary:text,
       lesson:['Erkenntnis','Wichtiger Gedanke','Grundüberzeugung'].includes(type) ? lesson?.trim() || '' : '',
       category:type,tradeId,theme:field('theme'),feeling:field('feeling'),type:tradeId?type+' · #'+tradeId:type}
   }),{headers:{'Cache-Control':'private, no-store'}})

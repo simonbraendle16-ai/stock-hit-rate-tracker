@@ -266,9 +266,9 @@ function render(){
  if(selectedEntry){
   const box=document.createElement('article'),label=document.createElement('small'),text=document.createElement('p');
   box.id='sampleNote';box.tabIndex=-1;
-  label.textContent=['Journal',selectedEntry.symbol,months[selectedEntry.month],demo?'Beispiel':'Eigener Eintrag'].filter(Boolean).join(' · ');
+  label.textContent=['Journal',selectedEntry.tradeLabel||selectedEntry.symbol,months[selectedEntry.month],demo?'Beispiel':'Eigener Eintrag'].filter(Boolean).join(' · ');
   text.textContent=selectedEntry.summary||selectedEntry.lesson||selectedEntry.previewText||selectedEntry.theme+' · '+selectedEntry.feeling;
-  box.append(label,text);$('#notes').before(box);
+  box.append(label,text);if(selectedEntry.tradeId){const link=document.createElement('a');link.textContent='Trade-Akte #'+selectedEntry.tradeId;link.target='_top';link.href='/journal?tradeId='+selectedEntry.tradeId;box.append(link)}$('#notes').before(box);
  }
  $('#demo').setAttribute('aria-pressed',demo);$('#mine').setAttribute('aria-pressed',!demo);
  $('#period').textContent=(demo?'Beispieldaten':'Meine Einträge')+' · '+(month<0?'':months[month]+' ')+(demo?2026:year);
@@ -282,7 +282,7 @@ function render(){
  all('#months button').forEach((b,i)=>b.onclick=()=>{month=month===i?-1:i;offset=0;render();all('#months button')[i].focus({preventScroll:true})});
  const notes=data.filter(e=>e.lesson&&(!$('#category').value||(e.category||e.type)===$('#category').value)).filter((e,i,a)=>!demo||a.findIndex(x=>x.lesson===e.lesson)===i);
  $('#notes').replaceChildren();if(!notes.length)$('#notes').innerHTML='<small>Keine Merksätze für diese Auswahl.</small>';
- for(const e of notes.slice(offset,offset+3)){const d=document.createElement('div'),l=document.createElement('small'),p=document.createElement('p');l.textContent=e.type;p.textContent=e.lesson;d.append(l,p);if(e.tradeId){const a=document.createElement('button');a.textContent='Verknüpften Eintrag öffnen';a.onclick=()=>window.top.location.assign('/journal?tradeId='+e.tradeId);d.append(a)};$('#notes').append(d)}
+ for(const e of notes.slice(offset,offset+3)){const d=document.createElement('div'),l=document.createElement('small'),p=document.createElement('p');l.textContent=[e.type,e.tradeLabel].filter(Boolean).join(' · ');p.textContent=e.lesson;d.append(l,p);if(e.tradeId){const a=document.createElement('button');a.textContent='Verknüpften Eintrag öffnen';a.onclick=()=>window.top.location.assign('/journal?tradeId='+e.tradeId);d.append(a)};$('#notes').append(d)}
  $('#earlier').hidden=offset===0;$('#later').hidden=offset+3>=notes.length;
 }
 $('#category').onchange=()=>{offset=0;render()};
@@ -349,7 +349,7 @@ function showHistory(){
  const list=own.filter(n=>n.tradeId===Number(choose.value))
  const box=$('#historyNotes')
  box.hidden=!list.length
- box.querySelector('summary').textContent='Bisherige Einträge · '+list.length
+ box.querySelector('summary').textContent=['Bisherige Einträge',list.length,list[0]?.tradeLabel].filter(Boolean).join(' · ')
  box.querySelector('div').textContent=list.map(n=>new Date(n.date).toLocaleDateString('de-DE')+' · '+(n.summary||n.lesson)).join('\n\n')
 }
 function fillTrades(){
@@ -364,7 +364,7 @@ async function loadTrades(){
  choose.disabled=findTrade.disabled=true
  $('#bindStatus').textContent='Trades werden geladen …'
  try{
-  const res=await fetch('/journal/personal?trades=1',{cache:'no-store'})
+  const res=await fetch('/journal/personal?trades=1&results=1',{cache:'no-store'})
   if(!res.ok)throw Error()
   choices=await res.json()
   fillTrades()

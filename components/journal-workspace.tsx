@@ -252,7 +252,7 @@ export function JournalWorkspace({ entries, notes, selectedNote, insights, trade
     if (statusFilter !== 'all' && item.status !== statusFilter) return false
     if (initialTradeId == null) return true
     return [...item.evidenceRefs, ...item.counterEvidenceRefs]
-      .some((ref) => ref.kind === 'trade' && ref.id === String(initialTradeId))
+      .some((ref) => ref.kind === 'trade' ? ref.id === String(initialTradeId) : notes.some(n=>n.id===ref.id && n.tradeId===initialTradeId))
   })
   return (
     <div className="space-y-5">
@@ -265,17 +265,17 @@ export function JournalWorkspace({ entries, notes, selectedNote, insights, trade
       <JournalSearch key={tab} notes={notes} trades={trades} />
       {selectedNote && <a className="text-sm text-primary" href="/journal?entries=1">Zurück zu den neuesten Notizen</a>}
       {tab === 'journal' ? <>
-        <section className="panel p-4 sm:p-5">
-          <h3 className="mb-4 font-heading text-lg font-semibold">Eine Situation festhalten</h3>
+        <details className="panel p-4 sm:p-5" open={initialTradeId==null}>
+          <summary className="mb-4 font-heading text-lg font-semibold">Eine Situation festhalten</summary>
           <JournalForm trades={trades} initialTradeId={initialTradeId} />
-        </section>
+        </details>
         <div className="space-y-3">
           {visibleEntries.length === 0 && <p className="panel p-5 text-sm text-muted-foreground">Noch keine Notiz für diese Auswahl.</p>}
           {visibleEntries.map((entry) => <article key={entry.id} className="panel p-4 sm:p-5">
             <div className="mb-2 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
               <span>{dateLabel(entry.occurredAt)}</span>
               <span>· {entry.kind === 'user_note' ? 'Persönliche Notiz' : 'Assistenzinterpretation'}</span>
-              {entry.tradeId != null && <a href={`/trades/${entry.tradeId}`} className="text-primary hover:underline">· Trade #{entry.tradeId}</a>}
+              {entry.tradeId != null && <a href={initialTradeId ? '/trades/'+entry.tradeId : '/journal?tradeId='+entry.tradeId} className="text-primary hover:underline">· {initialTradeId ? 'Trade' : 'Trade-Akte'} #{entry.tradeId}</a>}
             </div>
             <h3 className="font-heading text-base font-semibold text-foreground">{entry.situation}</h3>
             {entry.thoughts && <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{entry.thoughts}</p>}

@@ -44,8 +44,8 @@ export default async function TradeDetailPage({
     <main id="cockpit-content" tabIndex={-1} className="mx-auto max-w-3xl space-y-4 px-4 py-6">
       <Link href="/trades" className="text-sm text-primary">Zurück zu Trades</Link>
       <TradeCard t={t}/>
-      <p className="panel p-4 text-sm">{t.notes}</p>
-      <Link href={`/journal?tradeId=${t.id}`} className="text-sm text-primary">Journal zu diesem Trade</Link>
+      {t.notes && <details className="panel p-4 text-sm"><summary>Ursprüngliche Importnotiz</summary>{t.notes}</details>}
+      <Link href={`/journal?tradeId=${t.id}`} className="text-sm text-primary">Trade-Akte und Journal</Link>
     </main>
   </div>
 
@@ -109,7 +109,7 @@ export default async function TradeDetailPage({
             href={`/journal?tradeId=${t.id}`}
             className="panel flex items-center gap-2 p-3 font-mono text-xs text-primary hover:underline"
           >
-            <BookOpenText className="size-4" /> Journal und Erkenntnisse zu diesem Trade
+            <BookOpenText className="size-4" /> Trade-Akte, Journal und Erkenntnisse
           </Link>
 
           {/* Wo liegt dieser Trade — und wie kommt er woandershin? */}

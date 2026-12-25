@@ -83,7 +83,7 @@ window.addEventListener('beforeunload',event=>{
 })
 async function loadJournal(){
  try{
-  const result=await fetch('/journal/personal',{cache:'no-store',signal:AbortSignal.timeout(12000)})
+  const result=await fetch('/journal/personal?results=1',{cache:'no-store',signal:AbortSignal.timeout(12000)})
   if(!result.ok)throw Error()
   const entries=await result.json()
   if(!Array.isArray(entries))throw Error()
@@ -97,7 +97,10 @@ function load(){
  frame.title='Journal'
  frame.src='view.html'
  if(new URLSearchParams(location.search).has('write')){
-   window.finishWriter=saved=>window.frameElement.finishWriter(saved)
+   window.finishWriter=saved=>{
+     if(typeof window.frameElement?.finishWriter==='function')window.frameElement.finishWriter(saved)
+     else window.top.location.assign('/journal?tradeId='+Number(new URLSearchParams(location.search).get('write')))
+   }
    document.body.append(frame)
    frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:9999;border:0'
  }else $('#stage').append(frame)

@@ -1,3 +1,4 @@
+import { bundles } from '@/lib/journal-trade'
 import { headers } from 'next/headers'
 import { auth } from '@/lib/auth'
 import { pool } from '@/lib/db'
@@ -7,7 +8,7 @@ type RecordRow = {
   subtitle:string, body:string|null, related:string|null
 }
 
-export function GET(){ return documents() }
+export function GET(req?:Request){ return documents(undefined,!!req && new URL(req.url).searchParams.has('results')) }
 
 export async function POST(request:Request){
   const q:unknown = await request.json().catch(()=>null)
@@ -15,7 +16,7 @@ export async function POST(request:Request){
   return documents(q.trim())
 }
 
-async function documents(query?:string){
+async function documents(query?:string, results=false){
   const session=await auth.api.getSession({headers:await headers()})
   if(!session?.user)return new Response(null,{status:401})
   try{
@@ -56,6 +57,8 @@ async function documents(query?:string){
       return Response.json(rows,{headers:{'Cache-Control':'private, no-store'}})
     }
     const {rows}=await pool.query<RecordRow>(source,[session.user.id])
+    const tradeKey=(row:RecordRow)=>Number((row.kind===2?row.id:row.related)?.slice(1))
+    const records=results?await bundles(session.user.id,[...new Set(rows.map(tradeKey).filter(Number.isSafeInteger))]):undefined
     const links=new Map<string,string[]>()
     for(const row of rows)links.set(row.id,[])
     for(const row of rows){
@@ -67,8 +70,8 @@ async function documents(query?:string){
     const docs=rows.map(row=>{
       const fallback=!/^\d{4}-\d{2}-\d{2}$/.test(row.date)
       const date=fallback?row.recorded:row.date
-      return {id:row.id,kind:row.kind,title:row.title,subtitle:row.subtitle,symbol:row.symbol||'',
-        text:row.body||'',date,dateLabel:(fallback?'Erfasst am ':'')+date.split('-').reverse().join('.'),
+      return {id:row.id,kind:row.kind,title:row.title,subtitle:[row.subtitle,records?.get(tradeKey(row))?.result].filter(Boolean).join(' · '),symbol:row.symbol||'',
+        text:row.kind===2 && row.body && records?.has(tradeKey(row))?'Ursprüngliche Dokumentation\n'+row.body:row.body||'',date,dateLabel:(fallback?'Erfasst am ':'')+date.split('-').reverse().join('.'),
         links:links.get(row.id)}
     }).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id))
     return Response.json(docs,{headers:{'Cache-Control':'private, no-store'}})

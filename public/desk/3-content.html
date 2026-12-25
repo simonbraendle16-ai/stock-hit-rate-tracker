@@ -85,7 +85,7 @@ function details(t){
  t.steps.map(g=>'<p>'+esc(amount(g.price,t.quote))+' · '+num(g.pct)+' % '+(g.done?'✓':'')+'</p>').join('')+
  '<h3>Strategie und Notizen</h3><p>'+esc(t.strategy||'Keine Strategie hinterlegt')+'</p><p class="muted" style="white-space:pre-wrap">'+esc(t.note)+'</p><h3>Verlauf</h3>'+
  (t.events.map(h=>'<p class="note">'+stamp(h.at)+' · '+esc(h.type)+' · '+num(h.qty)+' × '+esc(amount(h.price,t.quote))+'</p>').join('')||'<p class="note">'+date(t)+' · '+(t.status==='Aktiv'?'Eröffnet zu '+esc(amount(t.entry,t.quote)):'Plan angelegt')+'</p>')+
- '<footer><button id="write">Eintrag schreiben</button><button id="journal">Journal</button><button id="manage">Verwalten</button><button id="edit" class="primary">Bearbeiten</button></footer>')
+ '<footer><button id="write">Eintrag schreiben</button><button id="journal">Trade-Akte</button><button id="manage">Verwalten</button><button id="edit" class="primary">Bearbeiten</button></footer>')
  $('edit').onclick=()=>edit(t)
  $('manage').onclick=()=>top.location.assign('/trades/'+t.id)
  $('write').onclick=()=>writeTrade(t.id)

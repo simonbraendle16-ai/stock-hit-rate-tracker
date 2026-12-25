@@ -10,14 +10,14 @@ export async function journalDirectory(owner: string, tradeId?: number, note?: s
     db.select().from(journalEntry).where(and(scope,
       tradeId === undefined ? undefined : eq(journalEntry.tradeId, tradeId),
       note === undefined ? undefined : eq(journalEntry.id, note)
-    )).orderBy(...order).limit(100),
+    )).orderBy(...order).limit(tradeId===undefined?100:2147483647),
     db.select({ id: journalEntry.id, tradeId: journalEntry.tradeId,
       situation: sql<string>`left(${journalEntry.situation}, 100)` })
       .from(journalEntry).where(scope).orderBy(...order),
     db.select({ id: trade.id, ticker: trade.ticker, status: trade.status })
       .from(trade).where(eq(trade.userId, owner)).orderBy(desc(trade.createdAt), desc(trade.id)),
     db.select().from(insight).where(eq(insight.userId, owner))
-      .orderBy(desc(insight.updatedAt), desc(insight.id)).limit(100),
+      .orderBy(desc(insight.updatedAt), desc(insight.id)).limit(tradeId===undefined?100:2147483647),
   ])
   return { entries, notes, trades, insights }
 }
