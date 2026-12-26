@@ -26,9 +26,11 @@ it('owner, stale inputs, zero benchmark, conflicting decisions, unconfirmed mode
  expect((await POST(new NextRequest('https://localhost/api/assistant/v1/journal/edge',{method:'POST',body:JSON.stringify({key:'t1',revision:0,body:b})}))).status).toBe(403)
  expect((await post(b,'t1','cross-site')).status).toBe(403)
  expect((await post(b)).status).toBe(200)
- expect(JSON.parse(mock.writes[0])).toMatchObject({net:0,errors:[6,1,2]})
+ expect(JSON.parse(mock.writes[0])).toMatchObject({net:0,errors:[1,2]})
  expect((await post({...b,edge:true,errors:[0,1]})).status).toBe(400)
  expect((await post({...b,edge:true,method:'model'})).status).toBe(409)
+ expect((await post({...b,errors:[]})).status).toBe(200)
+ expect(JSON.parse(mock.writes[1])).toMatchObject({net:0,errors:[]})
  mock.conflict=true
  expect((await post(b)).status).toBe(409)
  mock.conflict=false

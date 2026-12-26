@@ -53,7 +53,7 @@ async function handle(req:NextRequest){
  if(![true,false,null].includes(b.edge)||!Array.isArray(b.errors)||!b.errors.every((i:number)=>Number.isInteger(i)&&i>=0&&i<=21)||typeof b.confirmed!=='boolean'||!['estimate','model','manual','none'].includes(b.method))return fail()
  if(skipped&&(typeof b.symbol!=='string'||typeof b.start!=='string'||typeof b.unit!=='string'||!/^[A-Z0-9.^=:/_-]{1,35}$/.test(b.symbol)||!Number.isFinite(Date.parse(b.start))||typeof b.short!=='boolean'||!/^[A-Z]{3}$/.test(b.unit)))return fail()
  if(!skipped&&row?.fingerprint!==b.fingerprint)return fail(409)
- if(!skipped&&b.edge===false){b.net=0;b.errors=[...new Set([6,...b.errors.filter((i:number)=>i)])];b.method='none'}
+ if(!skipped&&b.edge===false){b.net=0;b.errors=b.errors.filter((i:number)=>i!==0);b.method='none'}
  for(const k of ['reason','status','depot','strategy','end'])if(b[k]!=null&&typeof b[k]!=='string')return fail()
  if(!skipped){b.symbol=row?.symbol;b.short=row?.short;b.start=row?.start?.toISOString()}
  if(b.errors.includes(0)&&b.errors.length>1||b.edge===true&&b.errors.includes(6)||new Set(b.errors).size!==b.errors.length)return fail()
@@ -73,7 +73,7 @@ async function handle(req:NextRequest){
  }
  if(!b.confirmed&&b.method==='model')delete b.proof
  if(b.net!=null)b.net=Math.round(b.net*100)/100
- if(b.confirmed&&(!Number.isFinite(b.net)||(!skipped&&(!Number.isFinite(row?.actual)||!row?.unit||b.edge===null||!b.errors.length))))return fail()
+ if(b.confirmed&&(!Number.isFinite(b.net)||(!skipped&&(!Number.isFinite(row?.actual)||!row?.unit||b.edge===null||(b.edge===true&&!b.errors.length)))))return fail()
  const data=JSON.stringify({...b,confirmedAt:b.confirmed?new Date().toISOString():null})
  const result=revision===0?await db.execute(sql`insert into journal_edge(owner,key,trade_id,body) values(${owner},${key},${skipped?null:Number(key.slice(1))},${data}::jsonb) on conflict do nothing returning revision`):
  await db.execute(sql`update journal_edge set body=${data}::jsonb,revision=revision+1 where owner=${owner} and key=${key} and revision=${revision} returning revision`)
