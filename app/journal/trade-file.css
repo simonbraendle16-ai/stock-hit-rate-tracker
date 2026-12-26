@@ -1,0 +1,114 @@
+.trade-file *{box-sizing:border-box}
+.trade-file{position:fixed;inset:0;overflow:auto;z-index:45;overflow-wrap:anywhere;margin:0;background:#030607;color:#f2f6f5;--a:#36ffe5;--line:#253538;--muted:#a9bcbd;font:16px/1.53 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.trade-file header{background:linear-gradient(90deg,#030607d9,transparent 90%),linear-gradient(0deg,#030607 1%,transparent 73%,#0306079c),url(/desk-home/assets/images/0-3.jpg) center 26%/cover}
+.trade-file main,.trade-file .wrap{width:min(1200px,93%);margin:auto}
+
+
+.trade-file .row,.trade-file nav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.trade-file nav{padding:24px 0}
+.trade-file .cap,.trade-file small{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--a)}
+.trade-file button:where(:not(form button)),.trade-file select:where(:not(form select)){cursor:pointer;background:#060b0dbd;border:1px solid #405155;color:#eef8f7;font:inherit;font-size:14px;padding:9px 14px;border-radius:6px}
+.trade-file option{background:#071012}
+.trade-file button:where(:not(form button)):hover,.trade-file select:where(:not(form select)):hover,.trade-file button:where(:not(form button))[aria-pressed=true]{color:var(--a);border-color:var(--a)}
+.trade-file button:where(:not(form button)):focus-visible,.trade-file summary:focus-visible,.trade-file select:where(:not(form select)):focus-visible,.trade-file textarea:not(form textarea):focus-visible{outline:2px solid var(--a);outline-offset:3px}
+.trade-file .primary{background:var(--a);color:#001513;border-color:var(--a);font-weight:600}
+.trade-file .primary:hover{color:black;filter:brightness(.88)}
+.trade-file .dot{width:16px;height:16px;padding:0;border:0;border-radius:50%;background:var(--c)}
+.trade-file .dot[aria-pressed=true]{outline:1px solid white;outline-offset:4px}
+.trade-file h1,.trade-file h2,.trade-file h3,.trade-file .big{font:normal 34px/1.13 Georgia;margin:0}
+.trade-file h1{font-size:clamp(46px,5.3vw,74px);color:var(--a);letter-spacing:-.03em}
+.trade-file h2{font-size:clamp(28px,2.4vw,36px)}
+.trade-file h3{font-size:23px;margin:20px 0 6px}
+.trade-file .hero{padding:clamp(60px,10vh,135px) 0 26px;align-items:end}
+.trade-file .big{font-size:clamp(38px,4vw,58px);color:var(--a)}
+.trade-file .neg{color:#ff7189}
+.trade-file .meta{color:#d1dede;margin-top:8px}
+.trade-file .result{text-align:right}
+.trade-file .facts{display:grid;grid-template-columns:repeat(5,1fr);padding:21px 0 25px;gap:18px;border-block:1px solid var(--line)}
+.trade-file .facts b{display:block;font:normal 23px Georgia;margin-top:4px}
+.trade-file .muted,.trade-file .facts span,.trade-file time,.trade-file footer{font-size:14px;color:var(--muted)}
+.trade-file .columns{display:grid;grid-template-columns:1.28fr 1fr;gap:5%;padding:32px 0}
+.trade-file aside{border-left:1px solid var(--line);padding-left:9%}
+.trade-file p{margin:8px 0 16px;color:#d4dfe0}
+.trade-file .note{padding:24px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.trade-file .note p{font-size:18px;line-height:1.65}
+.trade-file .tag{color:var(--a);font-size:14px}
+.trade-file .events{margin:24px 0 4px;padding-left:7px}
+.trade-file .event{position:relative;padding:0 0 22px 23px;border-left:1px solid #385057}
+.trade-file .event:last-child{border-color:transparent;padding-bottom:12px}
+.trade-file .event:before{content:'';position:absolute;left:-5px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--a);box-shadow:0 0 12px color-mix(in srgb,var(--a) 50%,transparent)}
+.trade-file .event strong{font-weight:500}
+.trade-file .event .row{gap:4px}
+.trade-file .event time{display:block;margin-top:3px}
+.trade-file .event b{font-weight:500}
+.trade-file summary{cursor:pointer;padding:15px 0;color:#e5efee}
+.trade-file summary::marker{color:var(--a)}
+.trade-file details{border-top:1px solid var(--line)}
+.trade-file details p{font-size:15px}
+
+
+.trade-file footer{border-top:1px solid var(--line);padding:16px 0 36px}
+.trade-file .compose{margin-top:20px}
+.trade-file .compose p{font-size:14px}
+
+.trade-file .empty{padding:26px 0}
+.trade-file .brand{display:flex;gap:20px;align-items:center}
+.trade-file .brand span{color:white;letter-spacing:.04em;font-size:14px}
+.trade-file .themes{display:flex;gap:15px;margin-right:8px}
+.trade-file .memo{border-left:2px solid var(--a);padding-left:16px;margin-top:22px}
+.trade-file .memo p{margin-bottom:4px}
+
+@media(max-width:780px){.trade-file .columns{display:block;padding:22px 0}
+.trade-file aside{border:0;border-top:1px solid var(--line);padding:24px 0 0;margin-top:24px}
+.trade-file .facts{grid-template-columns:repeat(3,1fr);gap:14px}
+.trade-file .facts b{font-size:18px}
+.trade-file .facts span{font-size:12px}
+.trade-file .hero{padding:55px 0 18px}
+.trade-file .result{text-align:left}
+.trade-file .brand{gap:8px;flex-wrap:wrap}
+.trade-file .brand span{font-size:12px}
+.trade-file .big{font-size:34px}
+.trade-file .meta{font-size:14px}
+.trade-file nav{padding:16px 0}
+.trade-file button:where(:not(form button)),.trade-file select:where(:not(form select)){font-size:13px;padding:8px 10px}
+.trade-file .note p{font-size:16px}
+.trade-file header{background-position:63% 28%}
+.trade-file .cap{font-size:10px}
+.trade-file .wrap,.trade-file main{width:91%}
+.trade-file .event .row{font-size:15px}
+.trade-file .themes{gap:12px}
+.trade-file .dot{width:14px;height:14px}
+}
+
+
+.trade-file .tools{background:#030607a8;padding:6px 10px;border-radius:10px;gap:8px}
+.trade-file .tools a,.trade-file .link{color:var(--a);font-size:14px}
+.trade-file a:hover{text-decoration:underline}
+.trade-file summary{display:list-item}
+.trade-file .note p,.trade-file .memo p,.trade-file aside p{white-space:pre-wrap}
+.trade-file .note p{line-height:1.55}
+.trade-file .note p.muted{font-size:14px}
+.trade-file .event p{font-size:14px;margin:4px 0}
+.trade-file .event time{font-size:13px}
+.trade-file .cap{background:#030607ba;padding:6px 10px;border-radius:5px}
+.trade-file form label{color:#c7d7da;font-size:13px}
+.trade-file form button[type=submit],.trade-file form button.bg-primary{background:var(--a);color:#001513}
+.trade-file .management{margin-top:24px}
+.trade-file .management .panel{background:transparent;box-shadow:none}
+.trade-file .management h3{font-size:18px}
+.trade-file .brand a{color:var(--a)}
+.trade-file .result{max-width:100%}
+.trade-file .big{font-variant-numeric:tabular-nums}
+.trade-file .tools select{max-width:min(100%,370px)}
+.trade-file .columns{grid-template-columns:minmax(0,1.28fr) minmax(0,1fr)}
+.trade-file .tools a{color:var(--a)}
+.trade-file .facts div{min-width:0}
+.trade-file .brand a{text-decoration:none}
+.trade-file .tools select{min-width:0}
+.trade-file .note p{overflow-wrap:anywhere}
+.trade-file form :disabled{opacity:.85}
+.trade-file [hidden]{display:none}
+.trade-file .event .row{font-size:15px}
+.trade-file .compose .row{margin-bottom:14px}
+.trade-file .brand small{text-shadow:0 1px 5px #000}
+.trade-file :focus-visible{outline:2px solid var(--a);outline-offset:3px}

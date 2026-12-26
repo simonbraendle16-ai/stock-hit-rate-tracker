@@ -1,5 +1,6 @@
 'use client'
 
+import { linkedTo } from '@/lib/trade-file'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type FormEvent } from 'react'
 import { createInsight, createJournalEntry, updateInsight, updateJournalEntry } from '@/app/actions/journal'
@@ -27,7 +28,7 @@ const statusNames: Record<string, string> = {
 }
 
 function dateLabel(raw: string) {
-  return new Date(raw).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+  return new Date(raw).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone:'Europe/Berlin' })
 }
 
 function markDraft(event: FormEvent<HTMLFormElement>) {
@@ -52,7 +53,7 @@ function JournalForm({ entry, trades, initialTradeId }: {
     startTransition(async () => {
       try {
         const input = {
-          tradeId: data.get('tradeId') ? Number(data.get('tradeId')) : null,
+          tradeId: initialTradeId ?? (data.get('tradeId') ? Number(data.get('tradeId')) : null),
           occurredAt: entry?.occurredAt,
           kind: (entry?.kind ?? 'user_note') as JournalKind,
           situation: String(data.get('situation') ?? ''),
@@ -78,10 +79,10 @@ function JournalForm({ entry, trades, initialTradeId }: {
   return (
     <form onSubmit={submit} onChange={markDraft} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className={label}>Trade-Bezug (optional)
-          <select name="tradeId" className={`${field} mt-1`} defaultValue={entry?.tradeId ?? initialTradeId ?? ''}>
+        <label className={label}>{initialTradeId ? "Trade-Bezug" : "Trade-Bezug (optional)"}
+          <select disabled={initialTradeId!=null} name="tradeId" className={`${field} mt-1`} defaultValue={entry?.tradeId ?? initialTradeId ?? ''}>
             <option value="">Ohne einzelnen Trade</option>
-            {trades.map((t) => <option key={t.id} value={t.id}>#{t.id} · {t.ticker} · {t.status}</option>)}
+            {trades.filter(t=>!initialTradeId||t.id===initialTradeId).map((t) => <option key={t.id} value={t.id}>#{t.id} · {t.ticker} · {t.status}</option>)}
           </select>
         </label>
         <label className={label}>Regelbezug (optional)
@@ -248,14 +249,42 @@ export function JournalWorkspace({ entries, notes, selectedNote, insights, trade
   const [tab, setTab] = useState<'journal' | 'insights'>('journal')
   const [statusFilter, setStatusFilter] = useState('all')
   const visibleEntries = initialTradeId == null ? entries : entries.filter((entry) => entry.tradeId === initialTradeId)
+  const noteIds=new Set(notes.filter(n=>n.tradeId===initialTradeId).map(n=>n.id))
   const visibleInsights = insights.filter((item) => {
     if (statusFilter !== 'all' && item.status !== statusFilter) return false
     if (initialTradeId == null) return true
-    return [...item.evidenceRefs, ...item.counterEvidenceRefs]
-      .some((ref) => ref.kind === 'trade' ? ref.id === String(initialTradeId) : notes.some(n=>n.id===ref.id && n.tradeId===initialTradeId))
+    return linkedTo(initialTradeId,noteIds,[...item.evidenceRefs,...item.counterEvidenceRefs])
   })
+  const [writing,setWriting]=useState(false)
+  const [manage,setManage]=useState(false)
+  if(initialTradeId!=null&&!manage) return <>
+    <div className="row"><h2>Journal · {visibleEntries.length}</h2>
+      <button className="primary" aria-expanded={writing} onClick={()=>setWriting(!writing)}>{writing?'Eingabe ausblenden':'＋ Eintrag schreiben'}</button>
+    </div>
+    <div className="compose" hidden={!writing}>
+      <div className="row"><small>Trade #{initialTradeId}</small><a className="link" href={'/journal?write='+initialTradeId}>Geführten Writer öffnen ↗</a></div>
+      <JournalForm trades={trades} initialTradeId={initialTradeId}/>
+    </div>
+    {selectedNote&&<a className="link" href={'/journal?tradeId='+initialTradeId}>Alle Notizen dieses Trades</a>}
+    {!visibleEntries.length&&<p className="empty">Keine Journaleinträge für Trade #{initialTradeId}.</p>}
+    {visibleEntries.map(e=><article className="note" key={e.id}>
+      <div className="row"><time>Ereignis · {dateLabel(e.occurredAt)}</time><span className="tag">{e.kind==='user_note'?'Persönliche Notiz':'Assistenzinterpretation'} · #{initialTradeId}</span></div>
+      <p>{e.situation}</p>
+      {([['Absicht',e.intention],['Handlung',e.action],['Gedanken und Gefühle',e.thoughts],['Reflexion',e.reflection],['Regelbezug',e.ruleRef]]).map(([label,value])=>value&&<p key={label}><span className="tag">{label}</span><br/>{value}</p>)}
+      <time>Geschrieben · {dateLabel(e.createdAt)}</time>
+    </article>)}
+    {!visibleInsights.length&&<p className="muted">Keine verknüpfte Erkenntnis.</p>}
+    {visibleInsights.map(i=><div key={i.id} className="memo">
+      <small>Verknüpfte Erkenntnis · {statusNames[i.status]??i.status}</small>
+      <p>{i.statement}</p>
+      {i.limits&&<p className="muted">{i.limits}</p>}
+      <span className="muted">{linkedTo(initialTradeId,noteIds,i.evidenceRefs)?'Als Beleg verknüpft ':''}{linkedTo(initialTradeId,noteIds,i.counterEvidenceRefs)?'Als Gegenbeleg verknüpft':''}</span>
+    </div>)}
+    <button className="management" onClick={()=>{if(allowDiscard()){setWriting(false);setManage(true)}}}>Suche, Erkenntnisse und Korrekturen</button>
+  </>
   return (
     <div className="space-y-5">
+      {manage&&<button onClick={()=>{if(allowDiscard()){setStatusFilter('all');setManage(false)}}}>← Zurück zur Akte</button>}
       <div className="flex flex-wrap items-center gap-2">
         <button onClick={() => { if (tab !== 'journal' && allowDiscard()) { setStatusFilter('all'); setTab('journal') } }} aria-pressed={tab === 'journal'} className={`rounded-md border px-3 py-2 font-mono text-xs ${tab === 'journal' ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>Journal · {visibleEntries.length}</button>
         <button onClick={() => { if (tab !== 'insights' && allowDiscard()) setTab('insights') }} aria-pressed={tab === 'insights'} className={`rounded-md border px-3 py-2 font-mono text-xs ${tab === 'insights' ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>Erkenntnisse · {visibleInsights.length}</button>

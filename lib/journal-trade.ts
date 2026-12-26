@@ -32,6 +32,6 @@ export async function bundles(user:string, ids:number[]) {
   return new Map(rows.map(({t,depot,currency})=>{
     const history=groups.get(t.id)??[]
     const result=outcome(t,history,currency)
-    return [t.id,{t,history,result,label:[t.ticker,depot,t.direction,result].filter(Boolean).join(' · ')}] as const
+    return [t.id,{t,history,result,depot,currency,label:[t.ticker,depot,t.direction,result].filter(Boolean).join(' · ')}] as const
   }))
 }
