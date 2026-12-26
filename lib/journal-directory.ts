@@ -1,3 +1,4 @@
+import { displayEntry } from '@/lib/journal-text'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { journalEntry, trade, insight } from '@/lib/db/schema'
@@ -19,5 +20,5 @@ export async function journalDirectory(owner: string, tradeId?: number, note?: s
     db.select().from(insight).where(eq(insight.userId, owner))
       .orderBy(desc(insight.updatedAt), desc(insight.id)).limit(tradeId===undefined?100:2147483647),
   ])
-  return { entries, notes, trades, insights }
+  return { entries:entries.map(displayEntry), notes, trades, insights }
 }

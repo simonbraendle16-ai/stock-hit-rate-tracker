@@ -1,3 +1,4 @@
+import { displayEntry } from '@/lib/journal-text'
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
@@ -56,5 +57,5 @@ export default async function Page({ searchParams }: {
     today={today} month={month} page={page} q={q} rows={rows} save={saveMood}
     topics={topics.status === 'fulfilled' ? topics.value.rows : null}
     overview={overview.status === 'fulfilled' ? overview.value.rows : null}
-    notes={notes.status === 'fulfilled' ? notes.value.rows : null} />
+    notes={notes.status === 'fulfilled' ? notes.value.rows.map(displayEntry) : null} />
 }

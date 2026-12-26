@@ -36,6 +36,14 @@ test('journal persists separate reactions and keeps legacy notes unclassified an
     expect((await post({ a: { 1: [0, 3] }, s: [] })).status).toBe(400)
     expect(await read()).toMatchObject([{ psychology: psych, day: expect.any(Number) }, { theme: 'Geduld' }])
     expect((await read())[1].psychology).toBeUndefined()
+    const writer = new Request(url, {
+      method:'POST', headers:{'content-type':'application/json','sec-fetch-site':'same-origin'},
+      body:JSON.stringify({theme:'',feeling:'',type:'',moment:'Plan',thought:'Ruhe',summary:'Plan\n\nRuhe'})
+    })
+    expect((await POST(writer)).status).toBe(201)
+    expect((await client.query("SELECT thoughts FROM journal_entry WHERE situation='Plan'")).rows).toEqual([{thoughts:'Ruhe'}])
+    await client.exec("UPDATE journal_entry SET thoughts='Ruhe'||chr(10)||chr(10)||'Plan'||chr(10)||chr(10)||'Ruhe' WHERE situation='Plan'")
+    expect(await read()).toContainEqual(expect.objectContaining({summary:'Plan\n\nRuhe'}))
     owner = 'other'
     expect(await read()).toEqual([])
   } finally {

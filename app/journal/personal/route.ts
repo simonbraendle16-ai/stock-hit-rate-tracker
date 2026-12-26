@@ -1,3 +1,4 @@
+import { journalText, writerThoughts } from '@/lib/journal-text'
 import { bundles } from '@/lib/journal-trade'
 import { psychologyRef, readPsychology } from '@/lib/journal-psychology'
 import { headers } from 'next/headers'
@@ -40,7 +41,7 @@ export async function GET(req?: Request) {
     const [year,month] = day(time).split('-').map(Number)
     const field = (name:string) => (refs??[]).find(s=>s.startsWith('journal:'+name+':'))?.split(':')[2]
     const type = kind==='assistant_interpretation'?'Assistenzinterpretation':field('type') || 'Persönliche Notiz'
-    const text = [...new Set([situation,intention,action,thoughts,lesson].filter(Boolean))].join('\n\n')
+    const text = journalText({situation,intention,action,thoughts,reflection:lesson})
     return {tradeLabel:tradeId?records?.get(tradeId)?.label:undefined,date:time,psychology:readPsychology(refs ?? []),day:Number(day(time).slice(-2)),year,month:month-1,summary:text,
       lesson:['Erkenntnis','Wichtiger Gedanke','Grundüberzeugung'].includes(type) ? lesson?.trim() || '' : '',
       category:type,tradeId,theme:field('theme'),feeling:field('feeling'),type:tradeId?type+' · #'+tradeId:type}
@@ -69,10 +70,8 @@ export async function POST(req: Request) {
     input=normalizeJournalInput({tradeId:data.tradeId,situation:data.moment || data.summary,thoughts:data.thought,
       reflection:data.lesson,sourceRefs})
     if(typeof data.summary !== 'string' || !data.summary.trim() || data.summary.length>4000) throw Error()
-    if(data.moment && data.summary!==data.moment) {
-      input.thoughts=[input.thoughts,data.summary].filter(Boolean).join('\n\n')
-      if(input.thoughts.length>8000) throw Error()
-    }
+    input.thoughts = writerThoughts(input.situation,input.thoughts,data.summary)
+    if((input.thoughts?.length ?? 0)>8000) throw Error()
   } catch {return new Response(null,{status:400})}
   await db.insert(journalEntry).values({...input,userId:id})
   return new Response(null,{status:201})

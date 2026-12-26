@@ -24,6 +24,8 @@ test('directory keeps old references selectable and scopes every lookup to the o
       INSERT INTO journal_entry VALUES(md5('b')::uuid,'b',206,now(),'user_note','private');
       INSERT INTO insight VALUES(md5('b')::uuid,'b','private');
     `)
+    await pg.exec("UPDATE journal_entry SET thoughts='Ruhe'||chr(10)||chr(10)||situation||chr(10)||chr(10)||'Ruhe' WHERE \"tradeId\"=1")
+    expect((await journalDirectory('a',1)).entries[0].thoughts).toBe('Ruhe')
     const all = await journalDirectory('a')
     expect(all.entries).toHaveLength(100)
     expect(all.trades).toHaveLength(205)

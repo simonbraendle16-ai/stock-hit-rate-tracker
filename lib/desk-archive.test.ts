@@ -51,10 +51,12 @@ test('private document archive separates owners, links and fallback dates',async
     expect(await (await search('old')).json()).toEqual([])
     expect(await (await search('X')).json()).toEqual([expect.objectContaining({id:'j126'}),expect.objectContaining({id:'t2'})])
     user='a'
+    await db.exec("UPDATE journal_entry SET thoughts='Gedanke'||chr(10)||chr(10)||'Entry'||chr(10)||chr(10)||'Gedanke' WHERE id=1")
     const response=await GET()
     expect(response.headers.get('cache-control')).toContain('no-store')
     const docs=await response.json()
     expect(docs).toHaveLength(128)
+    expect(docs.find((d:{id:string})=>d.id==='j1').text).toBe('Entry\n\nGedanke')
     expect(docs.find((d:{id:string})=>d.id==='t4').text).toBe('Abgeschlossener Trade ohne Notiz')
     expect(JSON.stringify(docs)).not.toMatch(/private|hidden/)
     expect(docs.find((d:{id:string})=>d.id==='t1').links).toHaveLength(126)
