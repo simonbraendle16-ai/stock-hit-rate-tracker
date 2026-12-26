@@ -186,17 +186,17 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 
 
 <div class="kicker" id="period"></div><h1>Mein Journal</h1><p id="count"></p>
-<button class="primary" id="new">＋ Neuer Eintrag</button>
+<div class="journalActions"><button class="primary" id="new">＋ Neuer Eintrag</button><button type="button" class="primary" onclick="edgeDesk.open()">Einstieg bewerten</button></div>
 <div class="gallery"><button class="round" id="prev" aria-label="Vorheriges Bild">‹</button><div id="caption" aria-live="polite"></div><button class="round" id="pause" title="Bildwechsel pausieren" aria-label="Bildwechsel pausieren">Ⅱ</button><button class="round" id="next" aria-label="Nächstes Bild">›</button></div></header>
 <div class="line top"><div class="line"><h2>Mein Rückblick</h2><button id="year"></button></div><div class="seg"><button id="demo">Beispieldaten</button><button id="mine">Meine Einträge</button></div></div>
 <div role="status" id="notice"></div>
-<div id="psych"><div class="flex spread"><div id="tabs" class="flex"></div><select id="psychMonth" aria-label="Monat"></select></div><small id="coverage"></small><div id="plot"></div></div>
+<select id="psychMonth" aria-label="Monat"></select><div id="edgeDesk"></div><div id="psych"><div class="flex spread"><div id="tabs" class="flex"></div></div><small id="coverage"></small><div id="plot"></div></div>
 <section><div class="line"><h2>Einträge pro Monat</h2><small>Monat auswählen für den Rückblick</small></div><div id="months"></div></section>
-<section><div class="line"><h2>Was ich mitnehme</h2><div class="keys"><button class="round" id="earlier" aria-label="Vorige Gedanken">‹</button><button class="round" id="later" aria-label="Weitere Gedanken">›</button></div></div><select id="category" aria-label="Merksätze filtern" style="width:auto;max-width:100%;margin-bottom:12px"><option value="">Alle Kategorien</option><option>Erkenntnis</option><option>Grundüberzeugung</option><option>Wichtiger Gedanke</option></select><div id="notes"></div></section>
+<section><div class="line"><h2>Was ich mitnehme</h2><div class="keys"><button class="round" id="earlier" aria-label="Vorige Gedanken">‹</button><button class="round" id="later" aria-label="Weitere Gedanken">›</button></div></div><select id="category" aria-label="Merksätze filtern" style="width:auto;max-width:100%;margin-bottom:12px"><option value="">Alle Kategorien</option><option>Erkenntnis</option><option>Grundüberzeugung</option><option>Wichtiger Gedanke</option></select><div id="notes"></div></section><section id="fazit"></section>
 </main>
 <dialog id="editor" aria-labelledby="heading"><div class="line"><div><div class="kicker" id="step"></div><h2 id="heading"></h2></div><button class="round" id="exit" aria-label="Schließen">×</button></div><progress max="4"></progress><section id="binding" style="margin:10px 0">
 <input type="search" id="findTrade" placeholder="Depot, Symbol, Datum oder # suchen" aria-label="Trade suchen" style="width:100%;padding:9px;background:#101514;color:white;border:1px solid #485450">
-<select id="chooseTrade" aria-label="Trade verknüpfen" style="width:100%;max-width:100%;margin-top:5px;background:#101514;color:white;padding:9px"><option value="">Ohne Trade</option></select>
+<button type="button" onclick="edgeDesk.open(document.getElementById(&quot;chooseTrade&quot;).value)">Edge und Fehler bewerten</button><select id="chooseTrade" aria-label="Trade verknüpfen" style="width:100%;max-width:100%;margin-top:5px;background:#101514;color:white;padding:9px"><option value="">Ohne Trade</option></select>
 <small id="bindStatus" role="status"></small><details id="historyNotes" hidden><summary></summary><div style="max-height:22vh;overflow:auto;white-space:pre-wrap"></div></details>
 </section><div id="work"><div id="viewer" hidden>
 <div id="tools"><button id="minus" aria-label="Verkleinern">−</button><output id="scale"></output><button id="plus" aria-label="Vergrößern">＋</button><button id="actual">1:1</button><button id="fit">Einpassen</button><button id="expand">⛶ Großansicht</button></div>
@@ -211,7 +211,7 @@ body.freeze header img,body.freeze .hero:before{animation-play-state:paused!impo
 <div class="step"><p id="review"></p><small>Dein Text wird im Journal gespeichert. Das Bild dient nur zur Ansicht während des Schreibens.</small></div>
 </div></div><div id="error" role="alert"></div><footer class="line"><button id="back"></button><button class="primary" id="forward"></button></footer></dialog>
 <dialog id="journalDetails"><div class="line"><h2 id="detailTitle"></h2><button class="round" aria-label="Schließen" onclick="this.closest('dialog').close()">×</button></div><div id="detailList"></div></dialog>
-<script src="psychology.js"></script>
+<script src="psychology.js"></script><link rel="stylesheet" href="edge.css"><script src="edge.js"></script>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 function pref(){}
@@ -246,7 +246,7 @@ async function show(i){
   return;
  }
 }
-show(Math.floor(Math.random()*photoList.length));
+show(0);
 $('#next').onclick=()=>show(at+1);$('#prev').onclick=()=>show(at-1);
 $('#pause').onclick=()=>{paused=!paused;const b=$('#pause');b.textContent=paused?'▶':'Ⅱ';b.title=paused?'Bildwechsel fortsetzen':'Bildwechsel pausieren';b.setAttribute('aria-label',b.title);schedule()};
 document.addEventListener('visibilitychange',schedule);editor.addEventListener('close',schedule);
@@ -260,7 +260,7 @@ monthSelect.onchange=()=>{month=Number(monthSelect.value);offset=0;render()}
 let own=[],demo=false,month=-1,offset=0,selectedEntry=null;
 let year=new Date().getFullYear();
 function render(){
- const entries=demo?examples:own.filter(e=>e.year===year),data=entries.filter(e=>month<0||month===e.month),n=data.length;
+ const entries=demo?examples:edgeDesk.filter(own.filter(e=>e.year===year)),data=entries.filter(e=>month<0||month===e.month),n=data.length;
  $('#sampleNote')?.remove();
  if(!data.includes(selectedEntry))selectedEntry=null;
  if(selectedEntry){
@@ -276,7 +276,7 @@ function render(){
  $('#year').textContent=month<0?'':months[month]+' ×';$('#year').hidden=month<0;
  monthSelect.value=month
  yearPicker.hidden=demo
- psychology.render(data,demo?2026:year,month)
+ edgeDesk.render(year,month,demo); psychology.render(data,demo?2026:year,month)
  const ns=months.map((_,i)=>entries.filter(e=>e.month===i).length);
  $('#months').innerHTML=ns.map((v,i)=>'<button aria-pressed="'+(month===i)+'" aria-label="'+months[i]+', '+v+' Einträge">'+v+'<i style="--level:'+v*65/Math.max(1,...ns)+'%"></i>'+months[i].slice(0,3)+'</button>').join('');
  all('#months button').forEach((b,i)=>b.onclick=()=>{month=month===i?-1:i;offset=0;render();all('#months button')[i].focus({preventScroll:true})});

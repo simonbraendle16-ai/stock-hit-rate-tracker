@@ -1141,3 +1141,12 @@ export const watchlistLayout = pgTable('watchlist_layout', {
   titles: text('titles').array().notNull().default([]),
   revision: integer('revision').notNull().default(0),
 })
+
+export const journalEdge = pgTable('journal_edge', {
+ owner:text('owner').notNull().references(()=>user.id,{onDelete:'cascade'}),
+ key:text('key').notNull(),
+ tradeId:integer('trade_id').references(()=>trade.id,{onDelete:'cascade'}),
+ revision:integer('revision').notNull().default(1),
+ checked:timestamp('checked',{withTimezone:true}),
+ body:jsonb('body').notNull(),
+},t=>[primaryKey({columns:[t.owner,t.key]}),uniqueIndex('journal_edge_owner_trade_id_key').on(t.owner,t.tradeId)])

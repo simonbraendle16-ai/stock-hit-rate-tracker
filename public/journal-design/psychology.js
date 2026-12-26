@@ -524,7 +524,7 @@ const psychology = (() => {
             .join('\n')
         : ''
     },
-    render(entries, y, month) {
+    errors:E, render(entries, y, month) {
       year = y
       m = month + 1
       data = entries

@@ -1,3 +1,4 @@
+import { refreshEdge } from '@/lib/edge-model'
 import { automaticTrackerJobsEnabled, manualTrackerJob } from '@/lib/tracker-maintenance'
 import { runCandleCollect, type CollectPhase } from '@/lib/market-data/candle-collect'
 import { NextRequest, NextResponse } from 'next/server'
@@ -40,8 +41,10 @@ export async function GET(req: NextRequest) {
     }
     const report = await runCandleCollect({ trigger: manual ? 'manual' : 'cron', ...(phase ? { phase: phase as CollectPhase } : {}) })
 
+    const edgeReviews = phase === null || phase === "main" ? await refreshEdge().catch(() => null) : 0
     // Partial failures remain visible to the scheduler; stored history stays available.
     return NextResponse.json({
+    edgeReviews,
     ok: report.error === null && report.seriesFailed === 0,
     complete: report.complete,
     outcome: report.outcome,
