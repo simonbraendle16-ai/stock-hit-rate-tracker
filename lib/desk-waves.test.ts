@@ -80,3 +80,39 @@ describe('Umkehrzone im Desk', () => {
       .toMatchObject({low:50,high:78.6,count:3})
   })
 })
+
+describe('Wellen-Detailseite', () => {
+  const html = readFileSync('public/desk/4-content.html', 'utf8')
+  const layout = new Function(
+    html.slice(html.indexOf('function levelLayout('), html.indexOf('const fmt =')) + ';return levelLayout',
+  )()
+  it('keeps overlapping ranges separate and reuses space for adjacent ranges', () => {
+    const ranges = [[50,61.8],[61.8,78.6],[50,78.6],[55,88.7]].map(bounds => ({bounds}))
+    const {lanes,laneOf} = layout([50,55,61.8,78.6,88.7], ranges)
+    expect(lanes).toHaveLength(3)
+    expect(laneOf.get(ranges[0])).toBe(laneOf.get(ranges[1]))
+    expect(laneOf.get(ranges[2])).not.toBe(laneOf.get(ranges[1]))
+  })
+  it('keeps close levels readable and centers a single level', () => {
+    const result = layout([50,50.001,100], [])
+    expect(result.height).toBeLessThan(600)
+    expect(result.expanded).toBe(true)
+    expect(layout([50], []).y(50)).toBe(50)
+  })
+  it('uses the parent theme and live wave model without preview controls', () => {
+    expect(html).toContain('parent.activeTheme()')
+    expect(html).toContain('parent.sessionData.waves')
+    expect(html).not.toContain('themes')
+    expect(html).not.toContain('Beispieldaten')
+  })
+  it('counts missing subdivisions in the denominator of their own structure', () => {
+    const code = html.slice(html.indexOf('const structureGroups ='), html.indexOf('let variants ='))
+    const render = new Function('data','d','pct','esc', "let html='';"+code+';return html')
+    const rows = ['Dreiteilig','Fünfteilig','Ohne Angabe'].map(Unterteilung=>({Wellenstruktur:'ABC',Unterteilung}))
+    const out = render([...rows,{Wellenstruktur:'Impuls',Unterteilung:'Fünfteilig'}],4,
+      (n:number,d:number)=>Math.round(n*100/d)+' %',(s:string)=>s)
+    expect(out).toContain('1 von 3 · 33 %')
+    expect(out).toContain('ABC 1 von 3 (33 %)')
+    expect(out).toContain('1 von 1 · 100 %')
+  })
+})

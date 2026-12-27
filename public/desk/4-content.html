@@ -318,66 +318,6 @@
     .ranking small {
       font-size: 11px;
     }
-    .hist {
-      display: flex;
-      height: 202px;
-    }
-    .hist button {
-      flex: 1;
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      justify-content: end;
-      align-items: center;
-      gap: 3px;
-      padding: 0;
-      border: none;
-      border-radius: 0;
-      background-color: transparent;
-    }
-    .hist i {
-      display: block;
-      width: 52%;
-      border-radius: 4px 4px 0 0;
-      background: color-mix(in srgb, var(--a) 45%, #102326);
-    }
-    .hist .mark,
-    .hist button:hover {
-      background: color-mix(in srgb, var(--a) 7%, transparent);
-    }
-    .hist .mark i,
-    .hist button:hover i {
-      background: var(--a);
-    }
-    .hist span {
-      font-size: 14px;
-    }
-    .hist em {
-      font-size: 13px;
-      color: var(--a);
-      font-style: normal;
-    }
-    .matrix {
-      display: grid;
-      gap: 4px;
-      margin-top: 20px;
-      min-width: 580px;
-    }
-    .matrix > * {
-      padding: 12px 7px;
-      text-align: center;
-    }
-    .matrix strong {
-      text-align: left;
-    }
-    .matrix b {
-      border-radius: 5px;
-    }
-    .matrix small {
-      display: block;
-      color: #d4eeee;
-      letter-spacing: 0;
-    }
     .split {
       display: flex;
       gap: 3px;
@@ -411,8 +351,7 @@
       margin: 24px 0 4px;
       font-size: 21px;
     }
-    .plot,
-    .hist {
+    .plot {
       font-variant-numeric: tabular-nums;
     }
     .chart button:hover i {
@@ -489,8 +428,439 @@
       overflow-wrap: anywhere;
       max-width: 100%;
     }
-    .matrix strong {
-      overflow-wrap: anywhere;
+
+    #plot {
+      --left: 23%;
+      --right: 4%;
+      position: relative;
+      height: clamp(435px, 51vh, 580px);
+      margin: 12px 0 30px;
+    }
+    #plot:before {
+      content: '';
+      position: absolute;
+      inset: 0 var(--right) 0 var(--left);
+      background: repeating-linear-gradient(90deg, #ffffff0a 0 1px, transparent 1px 10%);
+    }
+    .line,
+    .band,
+    .brace {
+      position: absolute;
+      border-radius: 0;
+      border: 0;
+      padding: 0;
+      background: none;
+    }
+    .line {
+      width: 100%;
+      height: 30px;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .line span {
+      pointer-events: auto;
+      width: var(--left);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-right: 2%;
+      font-weight: 600;
+    }
+    .line em {
+      font-style: normal;
+      color: #bccdd0;
+      font-size: 14px;
+      font-weight: 400;
+    }
+    .line i {
+      height: var(--w);
+      width: calc(100% - var(--left) - var(--right));
+      background: var(--a);
+      opacity: var(--o);
+      box-shadow: 0 0 10px var(--a);
+      pointer-events: auto;
+    }
+    .band {
+      left: var(--left);
+      right: var(--right);
+      background:
+        linear-gradient(
+          95deg,
+          transparent,
+          color-mix(in srgb, var(--a) var(--heat), transparent) 50%,
+          transparent
+        ),
+        color-mix(in srgb, var(--a) 5%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    .band b {
+      font-size: 18px;
+    }
+    .band strong {
+      font-size: 19px;
+      color: var(--a);
+    }
+    .band.wide {
+      left: 74%;
+      border-left: 1px dashed var(--a);
+      flex-direction: column;
+      gap: 4px;
+    }
+    .band.short {
+      right: 27%;
+    }
+    .band:hover,
+    .band:focus-visible {
+      outline: 1px solid var(--a);
+      outline-offset: -3px;
+    }
+    .line:hover span,
+    .line:focus-visible span {
+      color: var(--a);
+    }
+    .line:hover i,
+    .line:focus-visible i {
+      opacity: 1;
+    }
+    .brace {
+      right: 0;
+      width: 2.5%;
+      border: solid var(--a);
+      border-width: 2px 2px 2px 0;
+      filter: drop-shadow(0 0 4px color-mix(in srgb, var(--a) 40%, transparent));
+    }
+    #readout {
+      color: var(--a);
+      font-weight: 600;
+    }
+    summary {
+      cursor: pointer;
+    }
+    @media (max-width: 850px) {
+      #plot {
+        --left: 25%;
+      }
+      .line span {
+        flex-direction: column;
+        align-items: flex-start;
+        font-size: 14px;
+      }
+      .line em {
+        font-size: 12px;
+      }
+      .band,
+      .band.wide {
+        gap: 3px;
+        flex-direction: column;
+        line-height: 1.15;
+      }
+      .band b,
+      .band strong {
+        font-size: 14px;
+      }
+      .band.wide {
+        left: 70%;
+      }
+      .band.short {
+        right: 31%;
+      }
+      .top {
+        gap: 6px;
+      }
+      section {
+        gap: 17px;
+      }
+      small {
+        font-size: 10px;
+      }
+    }
+    @media (max-width: 560px) {
+      body {
+        font-size: 14px;
+      }
+      #plot {
+        height: 490px;
+      }
+      .band b,
+      .band strong {
+        font-size: 12px;
+      }
+      .band.wide {
+        left: 69%;
+      }
+      .band.short {
+        right: 32%;
+      }
+      .band.wide b {
+        max-width: 68px;
+      }
+      .line em {
+        font-size: 11px;
+      }
+      button {
+        padding: 7px 9px;
+      }
+      .top {
+        font-size: 12px;
+      }
+      #readout {
+        min-height: 36px;
+      }
+    }
+
+    body:has(#detail:not([hidden])) main {
+      width: min(1200px, 93%);
+    }
+    .grid {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 12px;
+    }
+    select {
+      max-width: 100%;
+      padding: 8px;
+    }
+    #coverage {
+      width: auto;
+      display: inline;
+      margin: 0;
+    }
+    #total {
+      font: 600 19px 'Segoe UI';
+      color: var(--a);
+    }
+    #summary {
+      padding: 20px 0;
+      border-bottom: 1px solid var(--l);
+    }
+    #summary strong {
+      display: block;
+      color: var(--a);
+      font: clamp(24px, 3vw, 37px) Georgia;
+    }
+    #plot button {
+      border: 0;
+      padding: 0;
+      border-radius: 0;
+      color: white;
+    }
+    #plot .line {
+      background: none;
+    }
+    #plot .line span {
+      color: white;
+    }
+    #plot .line:focus-visible span {
+      color: var(--a);
+    }
+    #plot .band:hover {
+      color: white;
+    }
+    #plot .band strong {
+      color: var(--a);
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    #detail section {
+      padding: 22px 0;
+    }
+    #detail #filters {
+      margin: 14px 0;
+    }
+    #detail h2 {
+      margin: 0;
+    }
+    @media (max-width: 1050px) {
+      .grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 680px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      nav {
+        width: auto;
+      }
+      button {
+        padding: 7px 9px;
+        font-size: 14px;
+      }
+      .flex {
+        gap: 12px;
+      }
+      #plot .line em {
+        white-space: nowrap;
+      }
+      #plot .band {
+        font-size: 12px;
+      }
+      #plot .band strong {
+        font-size: 12px;
+      }
+      #summary nav {
+        width: 100%;
+      }
+      #summary nav button {
+        flex: auto;
+      }
+      header nav button {
+        flex: initial;
+      }
+      #period button {
+        flex: auto;
+      }
+      #readout {
+        min-height: 0;
+      }
+    }
+
+    .top {
+      padding: 18px 0 12px;
+    }
+    #plot {
+      margin-top: 24px;
+    }
+    .time {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 20px 4px;
+      margin: 26px 0;
+    }
+    .time div {
+      text-align: center;
+    }
+    .time b {
+      display: grid;
+      place-items: center;
+      margin: 0 auto 10px;
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, #030607 60%, transparent 62%),
+        conic-gradient(var(--a) var(--share), #17302f 0);
+      font: 26px Georgia;
+    }
+    .time span {
+      display: block;
+      color: var(--a);
+      font-weight: 600;
+    }
+    @media (max-width: 680px) {
+      .time {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      #results nav:has([data-kind]) {
+        width: 100%;
+      }
+      #results [data-kind] {
+        white-space: nowrap;
+        flex: auto;
+      }
+    }
+    .structures {
+      padding-bottom: 30px;
+      border-bottom: 1px solid var(--l);
+      font-weight: 600;
+    }
+    .time.structures b {
+      width: 98px;
+      height: 98px;
+      font-size: 32px;
+    }
+    .parts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8%;
+      margin: 24px 0;
+    }
+    .parts h3 {
+      margin: 0;
+      font: 28px Georgia;
+      color: var(--a);
+    }
+    .parts p {
+      margin: 4px 0 24px;
+    }
+    .ratio {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      margin: 20px 0;
+      font-size: 16px;
+    }
+    .ratio span {
+      color: white;
+      font-weight: 600;
+    }
+    .ratio b {
+      font-weight: 400;
+      color: #d4eeee;
+    }
+    .ratio div {
+      width: calc(100% - 12px);
+      margin: 7px 6px;
+      height: 2px;
+      background: #354849;
+      position: relative;
+    }
+    .ratio div:after {
+      content: '';
+      position: absolute;
+      left: var(--x);
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: var(--a);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--a) 50%, transparent);
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .missing {
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    @media (max-width: 760px) {
+      .parts {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      .ratio {
+        font-size: 14px;
+      }
+      .time.structures b {
+        width: 80px;
+        height: 80px;
+        font-size: 26px;
+      }
+    }
+    #plot .line {
+      z-index: 2;
+    }
+    #plot .band {
+      z-index: 3;
+    }
+    #plot .band:focus-visible {
+      outline: 2px solid var(--a);
+    }
+    #plot .line:disabled {
+      cursor: default;
+    }
+    #plot .line:disabled:hover i {
+      opacity: var(--o);
     }
   </style>
   <header>
@@ -762,50 +1132,82 @@
         '</div>'
       )
     }
-    let selected = -1,
+    let view = 0,
       kind = 'Retracement'
     $('results').onclick = (e) => {
-      let btn = e.target.closest('button')
-      if (!btn) return
-      let pos = $('levelpan')?.scrollLeft || 0
-      if (btn.dataset.kind) {
-        kind = btn.dataset.kind
-        selected = -1
-      } else if (btn.dataset.level != null) selected = +btn.dataset.level
-      else return
+      const b = e.target.closest('button')
+      if (!b) return
+      if (b.dataset.info) {
+        $('readout').textContent = b.dataset.info
+        return
+      }
+      const key = b.dataset.kind ? 'kind' : 'view'
+      if (b.dataset[key] == null) return
+      if (key === 'kind') {
+        kind = b.dataset.kind
+        view = 0
+      } else view = +b.dataset.view
       render()
-      if ($('levelpan')) $('levelpan').scrollLeft = pos
-      let target = $('results').querySelector(
-        btn.dataset.kind
-          ? '[aria-pressed=true]'
-          : '.hist .mark',
-      )
-      target?.focus({ preventScroll: true })
+      $('results')
+        .querySelector('[data-' + key + '][aria-pressed=true]')
+        ?.focus({ preventScroll: true })
     }
+
+    function levelLayout(ticks, ranges) {
+      // Keep tiny gaps legible without stretching the entire chart.
+      const span = ticks.at(-1) - ticks[0]
+      const positions = new Map([[ticks[0], 0]])
+      let height = 0,
+        expanded = false
+      for (let i = 1; i < ticks.length; i++) {
+        const gap = (480 * (ticks[i] - ticks[i - 1])) / span
+        if (gap < 46) expanded = true
+        height += Math.max(46, gap)
+        positions.set(ticks[i], height)
+      }
+      const y = (x) => (height ? (100 * positions.get(x)) / height : 50)
+      // Put broad intervals beside narrower ones. Intersecting intervals never share a lane.
+      const lanes = []
+      const laneOf = new Map()
+      const overlaps = (u, v) => u.bounds[0] < v.bounds[1] && v.bounds[0] < u.bounds[1]
+      const width = (z) => z.bounds[1] - z.bounds[0]
+      for (const z of [...ranges].sort((a, b) => width(a) - width(b))) {
+        let k = lanes.findIndex((lane) => !lane.some((other) => overlaps(z, other)))
+        if (k < 0) k = lanes.push([]) - 1
+        lanes[k].push(z)
+        laneOf.set(z, k)
+      }
+      return { height: height || 110, y, expanded, lanes, laneOf, overlaps }
+    }
+    const fmt = (x) => x.toLocaleString('de-DE', { maximumFractionDigits: 12 }),
+      label = (a, b) => fmt(a) + (a === b ? '' : '–' + fmt(b)) + ' %'
     // Only whole intervals count. Never infer a precise turn inside an interval.
     function compactZone(zones, minimum) {
-      const total = zones.reduce((sum,z)=>sum+z.count,0)
-      const ordered = [...zones].sort((a,b)=>a.bounds[1]-b.bounds[1])
+      const total = zones.reduce((sum, z) => sum + z.count, 0)
+      const ordered = [...zones].sort((a, b) => a.bounds[1] - b.bounds[1])
       let best = null
-      for (const low of new Set(zones.map(z=>z.bounds[0]))) {
+      for (const low of new Set(zones.map((z) => z.bounds[0]))) {
         let count = 0
-        for (const {bounds:[a,high],count:size} of ordered) {
+        for (const {
+          bounds: [a, high],
+          count: size,
+        } of ordered) {
           if (a < low) continue
           count += size
-          if (count*100 < minimum*total) continue
-          const width = Math.round((high-low)*1e10)
-          if (!best || width < best.width || (width===best.width && count>best.count))
-            best = {low,high,count,width}
+          if (count * 100 < minimum * total) continue
+          const width = Math.round((high - low) * 1e10)
+          if (!best || width < best.width || (width === best.width && count > best.count))
+            best = { low, high, count, width }
         }
       }
       return best
     }
     let coverage = 80
-    $('results').onchange = e => {
-      if(e.target.id !== 'coverage') return
+    $('results').onchange = (e) => {
+      if (e.target.id !== 'coverage') return
       coverage = Number(e.target.value)
       render()
-      $('coverage')?.focus({preventScroll:true})
+      $('coverage')?.focus({ preventScroll: true })
     }
     function analysis(data) {
       let types = [...new Set(data.map((r) => r.Messart))]
@@ -820,22 +1222,15 @@
         const group = groups.get(key)
         group.count++
       }
-      const zones = [...groups.values()].sort((a,b) => a.bounds[0]-b.bounds[0] || a.bounds[1]-b.bounds[1])
-      const format = v => v.toLocaleString('de-DE',{maximumFractionDigits: 12})
-      const levels = zones.map(({bounds:[a,b]}) => a===b ? format(a)+' %' : format(a)+'–'+format(b)+' %')
-      const turns = zones.map(z => z.count)
-      const n = turns.reduce((a,b)=>a+b,0)
-      const max = Math.max(0,...turns)
-      const j = selected < 0 || selected >= levels.length ? turns.indexOf(max) : selected
-      const best = compactZone(zones,coverage)
-      const text = best
-        ? '<div class=note>'+(zones[j].bounds[0]===zones[j].bounds[1]?'Am Level ':'Zwischen den Levels ')+
-          '<b>'+levels[j]+'</b> · '+turns[j]+' von '+n+' ('+pct(turns[j],n)+') · Engste Zone für '+
-          '<select aria-label="Mindestanteil der Umkehrpunkte" id="coverage" style="display:inline-block;margin:0;width:auto;padding:2px 4px;font:inherit">' +
-          Array.from({length:100},(_,i)=>i+1).map(v=>'<option value="'+v+'" '+(v===coverage?'selected':'')+'>'+v+' %</option>').join('') +
-          '</select> · <b>'+format(best.low)+(best.low===best.high?'':'–'+format(best.high))+' %</b> · '+
-          best.count+' von '+n+' ('+pct(best.count,n)+') · Breite '+format(best.width/1e10)+' Prozentpunkte</div>'
-        : '<p>Keine dokumentierten Umkehrpunkte für diese Auswahl.</p>'
+      const zones = [...groups.values()].sort(
+        (a, b) => a.bounds[0] - b.bounds[0] || a.bounds[1] - b.bounds[1],
+      )
+      const format = (v) => v.toLocaleString('de-DE', { maximumFractionDigits: 12 })
+      const levels = zones.map(({ bounds: [a, b] }) =>
+        a === b ? format(a) + ' %' : format(a) + '–' + format(b) + ' %',
+      )
+      const turns = zones.map((z) => z.count)
+      const n = turns.reduce((a, b) => a + b, 0)
       let tabs =
         '<nav>' +
         ['Retracement', 'Expansion']
@@ -854,87 +1249,229 @@
           )
           .join('') +
         '</nav>'
+
+      const best = compactZone(zones, coverage)
+      const subset = zones.filter(({ bounds: [a, b] }) => !view || (view === 1) === (a === b))
+      const most = subset.slice().sort((a, b) => b.count - a.count)[0]
+      const desc = (z) => label(...z.bounds) + ' · ' + z.count + ' von ' + n + ' · ' + pct(z.count, n)
       let html =
         '<section><div class=flex><h2>Fibonacci-Level</h2>' +
         tabs +
-        '</div>' +
-        text +
-        '<p>Abgeschlossen und eindeutig · ' +
+        '</div><p>' +
         part.length +
-        ' Messungen · ' +
+        ' eindeutige abgeschlossene Messungen · ' +
         n +
-        ' dokumentierte Umkehrpunkte, davon ' +
-        part.filter((r) => r.between).length +
-        ' zwischen Levels und ' +
+        ' Umkehrpunkte · ' +
+        part.filter((r) => r.turn != null).length +
+        ' am Level (davon ' +
         part.filter((r) => r.turn != null && r.approximate).length +
-        ' näherungsweise am Level.</p>' +
-        (levels.length
-          ? '<div class=pan id=levelpan><div style="min-width:' +
-            100 * levels.length +
-            'px"><h3>Wo drehten die Wellen um?</h3><p>Anteil an allen dokumentierten Umkehrpunkten</p><div class=hist>' +
-            turns
+        ' näherungsweise) · ' +
+        part.filter((r) => r.between).length +
+        ' dazwischen</p>'
+      if (!best) html += '<p>Keine dokumentierten Umkehrpunkte für diese Auswahl.</p>'
+      else {
+        html +=
+          '<div id=summary class=flex><div><label>Engste Zone für mindestens <select id=coverage>' +
+          Array.from(
+            { length: 100 },
+            (_, i) =>
+              '<option value="' +
+              (i + 1) +
+              '" ' +
+              (coverage === i + 1 ? 'selected' : '') +
+              '>' +
+              (i + 1) +
+              ' %</option>',
+          ).join('') +
+          '</select></label><strong>' +
+          label(best.low, best.high) +
+          '</strong></div><div>In der Zone<strong>' +
+          best.count +
+          ' von ' +
+          n +
+          ' · ' +
+          pct(best.count, n) +
+          '</strong></div><nav>' +
+          ['Alle', 'Am Level', 'Dazwischen']
+            .map(
+              (v, i) =>
+                '<button data-view="' + i + '" aria-pressed="' + (view === i) + '">' + v + '</button>',
+            )
+            .join('') +
+          '</nav></div>'
+        html +=
+          '<div class=top><span>Breite der Zone · ' +
+          fmt(best.width / 1e10) +
+          ' Prozentpunkte</span><output id=readout aria-live=polite>' +
+          (most ? 'Am häufigsten · ' + desc(most) : 'Keine Umkehrpunkte in dieser Teilansicht.') +
+          '</output></div>'
+
+        const ticks = [...new Set(zones.flatMap((z) => z.bounds))].sort((a, b) => a - b)
+        const ranges = subset.filter((z) => z.bounds[0] !== z.bounds[1])
+        const { height, y, expanded, lanes, laneOf, overlaps } = levelLayout(ticks, ranges)
+        if (expanded) html += '<p>Enge Levelabstände sind zur besseren Lesbarkeit vergrößert.</p>'
+        html +=
+          '<div class="pan"><div id=plot style="height:' +
+          height +
+          'px;min-width:' +
+          (lanes.length > 2 ? lanes.length * 185 : 0) +
+          'px">'
+        for (const x of ticks) {
+          const z = subset.find((z) => z.bounds.every((v) => v === x)),
+            c = z?.count || 0
+          const inner = ranges.some((r) => r.bounds[0] < x && x < r.bounds[1])
+          html +=
+            '<button class=line ' +
+            (z ? 'data-info="' + desc(z) + '"' : 'disabled') +
+            ' style="top:' +
+            y(x) +
+            '%;--w:' +
+            (1 + Math.min(4, (12 * c) / n)) +
+            'px;--o:' +
+            (c ? Math.min(1, 0.27 + (4 * c) / n) : 0.18) +
+            '"><span>' +
+            label(x, x) +
+            '<em>' +
+            (c ? c + '× · ' + pct(c, n) : '') +
+            '</em></span><i ' +
+            (inner
+              ? lanes.length === 2 && !lanes[0].some((r) => r.bounds[0] < x && x < r.bounds[1])
+                ? 'style="width:calc(68% - var(--left))"'
+                : 'style="width:0"'
+              : '') +
+            '></i></button>'
+        }
+        for (const z of ranges) {
+          const [a, b] = z.bounds,
+            c = z.count,
+            over = ranges.some((t) => t !== z && overlaps(t, z))
+          const wide = laneOf.get(z) > 0
+          const placement =
+            lanes.length > 2
+              ? 'left:' +
+                (25 + (71 * laneOf.get(z)) / lanes.length) +
+                '%;right:' +
+                (4 + (71 * (lanes.length - 1 - laneOf.get(z))) / lanes.length) +
+                '%'
+              : over
+                ? wide
+                  ? 'left:69%'
+                  : 'right:32%'
+                : ''
+          html +=
+            '<button class="band ' +
+            (wide ? 'wide' : over ? 'short' : '') +
+            '" data-info="' +
+            desc(z) +
+            '" style="top:' +
+            y(a) +
+            '%;height:' +
+            (y(b) - y(a)) +
+            '%;--heat:' +
+            Math.min(41, 6 + (128 * c) / n) +
+            '%;' +
+            placement +
+            '"><b>' +
+            label(a, b) +
+            '</b><strong>' +
+            c +
+            '× · ' +
+            pct(c, n) +
+            '</strong></button>'
+        }
+        html +=
+          '<div class=brace style="top:' +
+          y(best.low) +
+          '%;height:' +
+          (y(best.high) - y(best.low)) +
+          '%"></div></div></div><details><summary>Wie lese ich die Umkehrzone?</summary><p>Linien zeigen Umkehrpunkte am Level, Flächen die Bereiche dazwischen. Je heller, desto häufiger. Übergreifende Bereiche stehen rechts. Die Klammer umfasst die engste Zone für den gewählten Anteil. Nur vollständig enthaltene Bereiche zählen. Jede Messung zählt höchstens einmal. Die drei Ansichten behalten dieselbe Bezugsgröße. Messart und Mindestanteil gelten nur für diese Grafik.</p></details>'
+      }
+      html += '</section>'
+      const d = data.length
+      const structureGroups = [...new Set(data.map((r) => r.Wellenstruktur))]
+        .map((name) => {
+          const rows = data.filter((r) => r.Wellenstruktur === name)
+          return {
+            name,
+            n: rows.length,
+            three: rows.filter((r) => r.Unterteilung === 'Dreiteilig').length,
+            five: rows.filter((r) => r.Unterteilung === 'Fünfteilig').length,
+          }
+        })
+        .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'de'))
+      const missing = structureGroups.filter((g) => g.n > g.three + g.five)
+      const chart = (key, title) => {
+        const total = structureGroups.reduce((sum, g) => sum + g[key], 0)
+        return (
+          '<article><h3>' +
+          title +
+          '</h3><p>' +
+          total +
+          ' von ' +
+          d +
+          ' · ' +
+          pct(total, d) +
+          '</p>' +
+          structureGroups
+            .map(
+              (g) =>
+                '<div class="ratio"><span>' +
+                esc(g.name) +
+                '</span><b>' +
+                g[key] +
+                ' von ' +
+                g.n +
+                ' · ' +
+                pct(g[key], g.n) +
+                '</b><div style="--x:' +
+                (100 * g[key]) / g.n +
+                '%"></div></div>',
+            )
+            .join('') +
+          '</article>'
+        )
+      }
+      html +=
+        '<section id="composition"><h2>Wellenstruktur</h2><p>Anteil an allen ' +
+        d +
+        ' Wellen der Auswahl</p><div class="time structures">' +
+        structureGroups
+          .map(
+            (g) =>
+              '<div><b style="--share:' +
+              (100 * g.n) / d +
+              '%">' +
+              g.n +
+              '</b>' +
+              esc(g.name) +
+              '<span>' +
+              pct(g.n, d) +
+              '</span></div>',
+          )
+          .join('') +
+        '</div><h2>Innere Unterteilung</h2><p>Die Skala zeigt den Anteil innerhalb jeder Struktur von 0 bis 100 %.</p><div class="parts">' +
+        chart('three', 'Dreiteilig') +
+        chart('five', 'Fünfteilig') +
+        '</div>' +
+        (missing.length
+          ? '<p class="missing">Ohne Angabe zur Unterteilung · ' +
+            missing
               .map(
-                (v, i) =>
-                  '<button data-level="' +
-                  i +
-                  '" class="' +
-                  (i === j ? 'mark' : '') +
-                  '"><b>' +
-                  (n ? pct(v, n) : '–') +
-                  '</b><em>' +
-                  (n ? v + '×' : '–') +
-                  '</em><i style="height:' +
-                  (125 * v) / max +
-                  'px"></i><span>' +
-                  levels[i] +
-                  '</span></button>',
+                (g) =>
+                  esc(g.name) +
+                  ' ' +
+                  (g.n - g.three - g.five) +
+                  ' von ' +
+                  g.n +
+                  ' (' +
+                  pct(g.n - g.three - g.five, g.n) +
+                  ')',
               )
-              .join('') +
-            '</div></div></div>'
+              .join(' · ') +
+            '</p>'
           : '') +
         '</section>'
-      const d = data.length,
-        cols = ['Dreiteilig', 'Fünfteilig', 'Ohne Angabe'],
-        all = (k) => [...new Set(data.map((r) => r[k]))]
-      html += section(
-        'Struktur und innere Unterteilung',
-        '<div class=pan><div class=matrix style="grid-template-columns:repeat(5,1fr)"><strong>Struktur</strong>' +
-          cols
-            .concat('Gesamt')
-            .map((c) => '<span>' + c + '</span>')
-            .join('') +
-          all('Wellenstruktur')
-            .map((s) => {
-              let a = data.filter((r) => r.Wellenstruktur === s)
-              return (
-                '<strong>' +
-                esc(s) +
-                '</strong>' +
-                cols
-                  .map((c) => {
-                    let num = a.filter((r) => r.Unterteilung === c).length
-                    return (
-                      '<b style="background:color-mix(in srgb,var(--a) ' +
-                      (4 + (40 * num) / a.length) +
-                      '%,#071013)">' +
-                      num +
-                      '<small>' +
-                      pct(num, a.length) +
-                      '</small></b>'
-                    )
-                  })
-                  .join('') +
-                '<b>' +
-                a.length +
-                '<small>' +
-                pct(a.length, d) +
-                '</small></b>'
-              )
-            })
-            .join('') +
-          '</div></div>',
-        'Gesamte Filterauswahl · Unterteilung je Zeile, Gesamtanteil an ' + d + ' Treffern.',
-      )
+
       let variants = ['B', 'C']
         .map((w) => {
           let a = data.filter((r) => r.Welle === w),
@@ -987,13 +1524,22 @@
         html +
         section(
           'Dauer der Wellen',
-          '<div class=pan><div style="min-width:' +
-            durations.length * 150 +
-            'px">' +
-            bars(durations, 'Dauer')
-              .replaceAll('<button ', '<button tabindex="-1" style="cursor:default" ')
-              .replace(/<b>(\d+)<\/b>/g, (_, v) => '<b>' + esc(v) + ' · ' + pct(+v, d) + '</b>') +
-            '</div></div>',
+          '<div class=time>' +
+            durations
+              .map(
+                ([v, c]) =>
+                  '<div><b style="--share:' +
+                  (100 * c) / d +
+                  '%">' +
+                  c +
+                  '</b>' +
+                  esc(v) +
+                  '<span>' +
+                  pct(c, d) +
+                  '</span></div>',
+              )
+              .join('') +
+            '</div>',
           d + ' Treffer aus der Detailsuche',
         )
       )
