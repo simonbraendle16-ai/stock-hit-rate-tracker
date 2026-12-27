@@ -11,7 +11,7 @@
       super()
       this.attachShadow({mode:'open'}).append(document.querySelector('#overview').content.cloneNode(true))
       this.find = selector => this.shadowRoot.querySelector(selector)
-      this.paused = reduced.matches
+      this.paused = false
       this.photos = [...this.shadowRoot.querySelectorAll('#photos img')]
       this.find('#photos').classList.add('first-paint')
       this.active = Math.max(0, this.photos.findIndex(photo => photo.dataset.later === 'assets/images/0-3.jpg'))
@@ -31,7 +31,6 @@
         .catch(() => this.showMonth(null))
       this.find('.down').onclick = e => { e.preventDefault(); this.jump('activity') }
       document.addEventListener('visibilitychange',()=>this.refresh())
-      reduced.addEventListener('change',()=>{ if(reduced.matches) this.pause(true) })
     }
 
     async setupProfit() {
