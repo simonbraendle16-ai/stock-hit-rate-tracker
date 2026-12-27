@@ -2,9 +2,12 @@ const edgeDesk=(()=>{
 const root=document.querySelector('#edgeDesk'),dialog=document.createElement('dialog'),modal=document.createElement('dialog')
 document.body.append(dialog,modal);dialog.id='edgeEdit';modal.id='edgeList'
 const shadow=root.attachShadow({mode:'open'}),$=s=>shadow.querySelector(s)
-shadow.innerHTML='<link rel="stylesheet" href="edge-report.css"><div class="flex toolbar"><button class="link" id="toggleFilters" aria-expanded="false">Filter ＋</button><select id="currency" aria-label="Währung"></select></div><div class="flex" hidden id="filters"></div><div id="view"></div>'
+shadow.innerHTML='<link rel="stylesheet" href="edge-report.css"><div class="flex toolbar"><button class="link" id="toggleFilters" aria-expanded="false">Filter ＋</button><select id="scope" aria-label="Planvergleich"><option value="all">Vorschau inkl. Schätzungen</option><option value="strict">Nur bestätigt ohne Schätzungen</option></select><select id="currency" aria-label="Währung"></select></div><div class="flex" hidden id="filters"></div><div id="view"></div>'
 const month=document.querySelector('#psychMonth'),months='Jan Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez'.split(' ')
 let year,rows=[],ready=false,pending,hidden=false,trades=[],skips=[],currency=''
+const currencyKey='journal.edge.currency'
+let preferred='USD'
+try{preferred=localStorage.getItem(currencyKey)||preferred}catch{}
 const reasons=[...psychology.errors,'Kombinierte Handelsfehler','Außerhalb des Edges']
 const fs=['depot','symbol','strategy']
 const money=x=>(x||0).toLocaleString('de-DE',{maximumFractionDigits:2})+' '+(currency==='USD'?'$':esc(currency)),sum=(a,f)=>a.reduce((s,t)=>s+f(t),0),pct=(n,d)=>d?Math.round(n*100/d)+' %':'–',esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -24,19 +27,22 @@ async function load(){
  pending=api().then(data=>{rows=data.map(r=>r.key.startsWith('s')?{...r.body,...r,skip:true}:r);ready=true;draw()}).catch(e=>{ready=false;$('#view').textContent=e.message;throw e}).finally(()=>pending=null)
  return pending
 }
+window.addEventListener('focus',()=>{
+ if(ready&&!hidden&&!pending&&!dialog.open&&!modal.open)load().catch(()=>{})
+})
 function draw(){
  if(hidden||!ready)return
  const mapped=rows.map(r=>{
  const b=r.body||{},errors=b.errors||[],dt=date(r.start)
- return {...r,i:Number(r.key.slice(1)),m:Number(dt.slice(5,7))-1,y:Number(dt.slice(0,4)),side:r.short?'Short':'Long',a:r.actual,p:b.net,edge:b.edge??null,k:b.edge===false?23:errors.length>1?22:errors[0]??0,estimate:b.method==='estimate',ok:b.confirmed&&(r.skip||r.fingerprint===b.fingerprint),unit:r.unit||'Unbekannt'}
+ return {...r,i:Number(r.key.slice(1)),m:Number(dt.slice(5,7))-1,y:Number(dt.slice(0,4)),side:r.short?'Short':'Long',a:r.actual,p:b.net,edge:r.skip||r.fingerprint===b.fingerprint?(b.edge??null):null,k:b.edge===false?23:errors.length>1?22:errors[0]??0,estimate:b.method==='estimate',ok:b.confirmed&&(r.skip||r.fingerprint===b.fingerprint),unit:r.unit||'Unbekannt'}
  })
  const yp=document.querySelector('[aria-label="Journaljahr"]')
  for(const y of new Set(mapped.map(r=>r.y)))if(![...yearPicker.options].some(o=>+o.value===y))yearPicker.add(new Option(y,y))
  if(!yp&&yearPicker.options.length>1)document.querySelector('#year').after(yearPicker)
  const active=mapped.filter(t=>t.y===year)
- const cur=$('#currency'),old=cur.value
+ const cur=$('#currency'),old=preferred
  cur.replaceChildren(...[...new Set(active.map(t=>t.unit))].sort().map(v=>new Option(v,v)))
- if([...cur.options].some(o=>o.value===old))cur.value=old
+ for(const unit of [old,'USD'])if([...cur.options].some(o=>o.value===unit)){cur.value=unit;break}
  currency=cur.value;cur.hidden=cur.options.length<2
  const selected=active.filter(r=>r.unit===currency)
  trades=selected.filter(r=>!r.skip);skips=selected.filter(r=>r.skip)
@@ -47,7 +53,7 @@ function draw(){
  paint()
 }
 $('#toggleFilters').onclick=()=>{const f=$('#filters');f.hidden=!f.hidden;$('#toggleFilters').setAttribute('aria-expanded',!f.hidden);if(ready)paint()}
-$('#currency').onchange=()=>{draw();offset=0;render()}
+$('#currency').onchange=()=>{preferred=$('#currency').value;try{localStorage.setItem(currencyKey,preferred)}catch{}draw();offset=0;render()}
 function setup(j){modal.close();edit(j==null?{key:'s'+crypto.randomUUID(),skip:true,revision:0,unit:currency}:skips[j])}
 function openItem(i){modal.close();edit(trades.find(t=>t.i===i))}
 const line=(a,b)=>'<div class="line"><span>'+a+'</span><b>'+b+'</b></div>',loss=t=>Math.max(0,Math.min(0,t.p)-Math.min(0,t.a)),miss=t=>Math.max(0,Math.max(0,t.p)-Math.max(0,t.a)),cost=t=>Math.max(0,t.p-t.a),net=t=>t.p-t.a
@@ -57,16 +63,20 @@ function show(title,html){modal.innerHTML='<div class="flex"><small>Journal</sma
 function list(j){const [a,title,skip]=groups[j];show(title,a.map(t=>'<div class="line"><span>'+months[t.m]+' · '+esc(t.symbol)+' '+t.side+'<br><span class="muted">'+esc(t.depot)+' · '+(skip?esc(t.reason):'#'+(t.i))+'</span></span><button onclick="'+(skip?'edgeDesk.setup('+skips.indexOf(t)+')':'edgeDesk.openItem('+t.i+')')+'">'+(t.ok?money(skip?t.p:t.a):'Prüfen')+' ›</button></div>').join('')||'Keine Fälle')}
 const spark=(vals,color)=>{
  let hi=Math.max(...vals,1),lo=Math.min(...vals,0),pts=vals.map((v,i)=>[i*100+50,114-(v-lo)*100/(hi-lo)])
- let d='M'+pts.map(p=>p.join(',')).join(' L'),id='fill'+color.slice(2);if(vals.includes(null))return '<div class="series">'+vals.map(v=>'<span style="width:8%"><i style="height:'+(v||0)+'%"></i></span>').join('')+'</div>'
- return '<svg viewBox="0 0 1200 130" preserveAspectRatio="none" style="width:100%;height:105px;display:block"><defs><linearGradient id="'+id+'" x2="0" y2="1"><stop stop-color="var('+color+')" stop-opacity=".38"/><stop offset="1" stop-color="var('+color+')" stop-opacity="0"/></linearGradient></defs><path d="'+d+' V130 H50 Z" fill="url(#'+id+')"/><path d="'+d+'" stroke="var('+color+')" stroke-width="3" fill="none" vector-effect="non-scaling-stroke"/>'+pts.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="6" fill="var('+color+')"/>').join('')+'</svg>'
+ let d=pts.map((p,i)=>vals[i]===null?'':(i&&vals[i-1]!==null?'L':'M')+p.join(',')).join(' '),id='fill'+color.slice(2);if(vals.includes(null)&&color==='--a')return '<div class="series">'+vals.map(v=>'<span style="width:8%"><i style="height:'+(v||0)+'%"></i></span>').join('')+'</div>'
+ if(!d.trim())return '<div class="series"></div>'
+ return '<svg viewBox="0 0 1200 130" preserveAspectRatio="none" style="width:100%;height:105px;display:block"><defs><linearGradient id="'+id+'" x2="0" y2="1"><stop stop-color="var('+color+')" stop-opacity=".38"/><stop offset="1" stop-color="var('+color+')" stop-opacity="0"/></linearGradient></defs><path opacity="'+(vals.includes(null)?0:1)+'" d="'+d+' V130 H50 Z" fill="url(#'+id+')"/><path d="'+d+'" stroke="var('+color+')" stroke-width="3" fill="none" vector-effect="non-scaling-stroke"/>'+pts.map(([x,y],i)=>vals[i]===null?'':'<circle cx="'+x+'" cy="'+y+'" r="6" fill="var('+color+')"/>').join('')+'</svg>'
 }
 function timeline(v,label,color,unit=''){
  return '<div class="timeline"><div class="flex">'+label+'</div>'+spark(v,color)+'<div class="ticks">'+v.map((x,i)=>'<button onclick="edgeDesk.pick('+i+')">'+(x===null?"–":Math.round(x)+unit)+'<br><span>'+months[i]+'</span></button>').join('')+'</div></div>'
 }
+$('#scope').onchange=paint
 function paint(){
+ const preview=$('#scope').value==='all'
  groups=[]
  const filter=t=>fs.every(k=>!$('#'+k).value||$('#'+k).value===t[k]),period=t=>month.value<0||t.m==month.value
- const base=trades.filter(filter),a=base.filter(period),yes=a.filter(t=>t.edge),no=a.filter(t=>t.edge===false),n=yes.length+no.length,all=base.filter(t=>t.ok&&!t.estimate),b=all.filter(period),s=skips.filter(filter).filter(period),done=s.filter(t=>t.ok&&!t.estimate),total=sum(b,cost),delta=sum(b,net)
+ const base=trades.filter(filter),a=base.filter(period),yes=a.filter(t=>t.edge),no=a.filter(t=>t.edge===false),n=yes.length+no.length,all=base.filter(t=>t.edge!==null&&Number.isFinite(t.a)&&Number.isFinite(t.p)&&(preview||(t.ok&&!t.estimate))),b=all.filter(period),s=skips.filter(filter).filter(period),done=s.filter(t=>t.ok&&!t.estimate),total=sum(b,cost),delta=sum(b,net)
+ const drafts=b.filter(t=>!t.ok),estimates=b.filter(t=>t.estimate)
  const byMonth=(v,f)=>months.map((_,i)=>f(v.filter(t=>t.m===i)))
  const fy=yes.filter(t=>Number.isFinite(t.a)),fn=no.filter(t=>Number.isFinite(t.a))
  const wins=v=>v.filter(t=>t.a>0),pnl=v=>sum(v,t=>t.a),pf=v=>{let l=-pnl(v.filter(t=>t.a<0));return l?(pnl(wins(v))/l).toFixed(2):'–'}
@@ -79,21 +89,22 @@ function paint(){
  const selectedFilters=fs.map(k=>$('#'+k).value).filter(Boolean)
  $('#toggleFilters').textContent=(selectedFilters.join(' · ')||'Filter')+($('#filters').hidden?' ＋':' −')
  const lead=(id,label,v,sub)=>'<a href="#'+id+'" onclick="edgeDesk.jump(event)"><span>'+label+'</span><strong>'+v+'</strong>'+sub+'</a>'
- $('#view').innerHTML=`<div class="leads">${lead('edge','Im Edge',ratio,yes.length+' von '+n+' Einstiegen')}${lead('cost','Fehlerkosten',b.length?money(total):'–',b.length?money(Math.abs(delta))+(delta<0?' Nettovorteil':' Nettonachteil'):'Noch offen')}${lead('skip','Ausgelassen',done.length?money(sk):'–',done.length+' von '+s.length+' simuliert')}</div>
+ $('#view').innerHTML=`<div class="leads">${lead('edge','Im Edge',ratio,yes.length+' von '+n+' Einstiegen')}${lead('cost',preview?'Fehlerkosten · Vorschau':'Fehlerkosten',b.length?money(total):'–',b.length?money(Math.abs(delta))+(delta<0?' Nettovorteil':' Nettonachteil'):'Noch offen')}${lead('skip','Ausgelassen',done.length?money(sk):'–',done.length+' von '+s.length+' simuliert')}</div>
  <section id="edge"><div class="flex"><h2>Mein Edge</h2>${cases(a.filter(t=>t.edge===null),'Offen')}</div>
- <div class="edgeGrid"><div class="ring" style="--pct:${n?ratio.replace(' ',''):'0%'}"><div><strong>${ratio}</strong>im Edge</div></div>
+ <p>${n?("Davon "+[...yes,...no].filter(t=>!t.ok).length+" vorläufig"):"Keine Edge-Zuordnung für diese Auswahl"}</p><div class="edgeGrid"><div class="ring" style="${n?"":"background:#263638;"}--pct:${n?ratio.replace(' ',''):'0%'}"><div><strong>${ratio}</strong>im Edge</div></div>
  <div>${compare('',cases(yes,'Innerhalb'),cases(no,'Außerhalb'))}${compare('Netto',fy.length?money(pnl(fy)):'–',fn.length?money(pnl(fn)):'–')}${compare('Treffer',pct(wins(fy).length,fy.length),pct(wins(fn).length,fn.length))}${compare('Ø Trade',fy.length?money(pnl(fy)/fy.length):'–',fn.length?money(pnl(fn)/fn.length):'–')}${compare('Profitfaktor',pf(fy),pf(fn))}</div></div>
  ${month.value<0?timeline(byMonth(base,v=>v.some(t=>t.edge!==null)?100*v.filter(t=>t.edge).length/v.filter(t=>t.edge!==null).length:null),'Edge-Treue','--a','%'):''}</section>
  <section id="cost"><div class="flex"><h2>Was haben mich Fehler gekostet?</h2>${cases(a.filter(t=>!t.ok),'Zu prüfen')}</div>
- ${b.length?`<p>Nettovergleich · dieselben ${b.length} bestätigten Trades · ohne Schätzungen</p>
+
+ ${b.length?`<p>${preview?"Vorschau":"Bestätigt ohne Schätzungen"} · ${b.length} Trades${preview?" · "+drafts.length+" vorläufig · "+estimates.length+" geschätzt":""}</p>
  <div class="comparison">${track(actual,'Tatsächliches Ergebnis','real')}${track(plan,'Nach Plan · hypothetisch','model')}</div>
  <div class="gap"><strong>${money(Math.abs(delta))}</strong> ${delta>0?'mehr wären nach Plan möglich gewesen.':delta<0?'mehr hast du tatsächlich erzielt.':'Unterschied zum Plan.'}</div>
  <div class="ledger"><div><span>Vermeidbare Verluste</span><b>${money(sum(b,loss))}</b></div><div><span>Entgangene Gewinne</span><b>${money(sum(b,miss))}</b></div><div><span>Fehlerkosten gesamt</span><b class="red">${money(total)}</b></div></div>
- <div class="offset">Davon abgezogen werden <b>${money(benefit)}</b> aus Abweichungen, die dir Geld eingebracht haben.</div>`:'<p>Noch kein bestätigter Vergleich im Zeitraum.</p>'}
- <div class="flex">${cases(b,'Bestätigt')}${cases(a.filter(t=>t.estimate&&t.ok),'Schätzung '+money(sum(a.filter(t=>t.estimate&&t.ok),cost)))}</div>
+ <div class="offset">Davon abgezogen werden <b>${money(benefit)}</b> aus Abweichungen, die dir Geld eingebracht haben.</div>`:'<p>Kein Vergleich für diese Auswahl.</p>'}
+ <div class="flex">${cases(b.filter(t=>t.ok),"Bestätigt")}${preview?cases(drafts,"Vorläufig")+cases(estimates,"Davon geschätzt "+money(sum(estimates,cost))):""}</div>
  <h2 style="margin-top:32px">Teuerste Handelsfehler</h2>
- ${ranks.map(({name,v})=>'<button class="expense" onclick="edgeDesk.list('+(groups.push([v,name,false])-1)+')"><span>'+esc(name)+'<sub>'+v.length+' Fälle · Ø '+money(sum(v,cost)/v.length)+'</sub></span><i style="width:'+sum(v,cost)*100/sum(ranks[0].v,cost)+'%"></i><b>'+money(sum(v,cost))+' ›</b></button>').join('')||'Keine bestätigten Kosten'}
- ${month.value<0?'<div class="dual">'+timeline(byMonth(all,v=>sum(v,cost)),'Fehlerkosten · '+esc(currency),'--red')+timeline(byMonth(all,v=>sum(v,net)),'Nettonachteil · '+esc(currency),'--blue')+'</div>':''}</section>
+ ${ranks.map(({name,v})=>'<button class="expense" onclick="edgeDesk.list('+(groups.push([v,name,false])-1)+')"><span>'+esc(name)+'<sub>'+v.length+' Fälle · Ø '+money(sum(v,cost)/v.length)+'</sub></span><i style="width:'+sum(v,cost)*100/sum(ranks[0].v,cost)+'%"></i><b>'+money(sum(v,cost))+' ›</b></button>').join('')||'Keine Kosten für diese Auswahl'}
+ ${month.value<0?'<div class="dual">'+timeline(byMonth(all,v=>v.length?sum(v,cost):null),'Fehlerkosten · '+esc(currency),'--red')+timeline(byMonth(all,v=>v.length?sum(v,net):null),'Nettonachteil · '+esc(currency),'--blue')+'</div>':''}</section>
  <section id="skip"><div class="flex"><h2>Ausgelassene Setups</h2><button onclick="edgeDesk.setup()">+ Setup</button></div>
  <div class="split"><div><div class="big">${done.length?money(sk):'–'}</div>Hypothetisches Netto · ${pct(w.length,done.length)} Treffer<br>${cases(done,'Abgeschlossen',true)}　${cases(s.filter(t=>t.ok&&t.estimate),'Schätzungen',true)}　${cases(s.filter(t=>!t.ok),'Offen',true)}</div>
  <div>${line(cases(w,'Entgangene Gewinne',true),money(sum(w,t=>t.p)))}${line(cases(l,'Vermiedene Verluste',true),money(-sum(l,t=>t.p)))}</div></div>
@@ -101,13 +112,13 @@ function paint(){
  <div class="flex">${[...new Set(s.map(t=>t.reason))].map(k=>cases(s.filter(t=>t.reason===k),esc(k)+' · '+money(sum(done.filter(t=>t.reason===k),t=>t.p)),true)).join('')}</div></section>`
  const inside=b.filter(t=>t.edge===true),outside=b.filter(t=>t.edge===false)
  const execution=inside.filter(t=>t.k!==0),changed=execution.length+outside.length
- const insight=[]
+ const insight=preview&&b.length?['Vorschau mit '+drafts.length+' vorläufigen Vergleichen und '+estimates.length+' Schätzungen.']:[]
  if(n)insight.push(yes.length+' von '+n+' bewerteten Einstiegen lagen in deinem Edge.')
- if(inside.length)insight.push('Bei '+execution.length+' von '+inside.length+' bestätigten Trades innerhalb deines Edges hast du Ausführungsfehler festgehalten.')
- if(b.length)insight.push('Bei den '+b.length+' bestätigten Trades insgesamt lag das tatsächliche Netto '+(delta?money(Math.abs(delta))+(delta>0?' unter':' über')+' dem Planvergleich.':'gleichauf mit dem Planvergleich.'))
+ if(inside.length)insight.push('Bei '+execution.length+' von '+inside.length+' verglichenen Trades innerhalb deines Edges hast du Ausführungsfehler festgehalten.')
+ if(b.length)insight.push('Bei den '+b.length+' verglichenen Trades insgesamt lag das tatsächliche Netto '+(delta?money(Math.abs(delta))+(delta>0?' unter':' über')+' dem Planvergleich.':'gleichauf mit dem Planvergleich.'))
  if(done.length)insight.push('Separat hätten '+done.length+' ausgelassene Setups zusammen '+signed(sk)+' ergeben.')
  const enough=n&&b.length
- const title=!enough?'Für ein Gesamtbild fehlen noch Bewertungen.':outside.length&&execution.length?(yes.length>no.length?'Die meisten Einstiege passen zu deiner Strategie. Abweichungen gibt es beim Einstieg und im weiteren Verlauf.':'Abweichungen zeigen sich beim Einstieg und im weiteren Verlauf.'):changed?(execution.length?'Bei den bestätigten Trades liegen die Abweichungen nach dem Einstieg.':'Die Abweichungen beginnen bereits beim Einstieg.'):'In den bestätigten Fällen hast du deinen Plan eingehalten.'
+ const title=!enough?'Für ein Gesamtbild fehlen noch Bewertungen.':outside.length&&execution.length?(yes.length>no.length?'Die meisten Einstiege passen zu deiner Strategie. Abweichungen gibt es beim Einstieg und im weiteren Verlauf.':'Abweichungen zeigen sich beim Einstieg und im weiteren Verlauf.'):changed?(execution.length?'Bei den verglichenen Trades liegen die Abweichungen nach dem Einstieg.':'Die Abweichungen beginnen bereits beim Einstieg.'):'In den verglichenen Fällen ist keine Abweichung erfasst.'
  const action=!enough?'Ergänze zuerst die offenen Bewertungen im gewählten Zeitraum.':changed?'Notiere bei den nächsten fünf Setups vorab, wann du einsteigst, wann du aussteigst und wann du bewusst verzichtest. Markiere danach die erste Abweichung und ihren Grund.':'Notiere bei den nächsten fünf Setups, welche Bedingung für deine Entscheidung ausschlaggebend war. Vergleiche danach genommene und ausgelassene Setups.'
  document.querySelector('#fazit').innerHTML='<small>Mein Fazit · '+month.selectedOptions[0].text+' · '+year+'</small><h2>'+title+'</h2><p>'+insight.join(' ')+'</p><aside><small>Mein nächster Schritt</small>'+action+'</aside>'
 }
@@ -188,7 +199,7 @@ const errors=skip?[]:psychology.errors.map((name,i)=>{const e=field(name,'','che
  if(calculate.disabled)throw Error('Kursprüfung läuft noch.')
  if(confirmed&&!net.value)throw Error('Netto nach Plan fehlt.')
  const body={follow:follow.checked&&!confirmed,edge:skip?true:edge.value==='Offen'?null:edge.value==='Ja',errors:ids,confirmed,net:net.value===''?null:+net.value,method:errors[0]?.checked?'none':method.value==='Schätzung'?'estimate':method.value==='Kursmodell'?'model':'manual',scenario:numbers(),reason:reason.value,context:context?.value,status:status.textContent,end:end.value,fingerprint:r.fingerprint,...(skip?{start:start.value,unit:unit.value,symbol:symbol.value,short:direction.value==='Short',strategy:strategy.value,depot:depot.value}:{})}
- await api({key:r.key,revision:r.revision,body});await load();dialog.close()
+ await api({key:r.key,revision:r.revision,body});await load();render();dialog.close()
  }catch(e){status.textContent=e.message}
  })
  dialog.showModal()
