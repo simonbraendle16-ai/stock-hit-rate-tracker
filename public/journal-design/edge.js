@@ -2,7 +2,7 @@ const edgeDesk=(()=>{
 const root=document.querySelector('#edgeDesk'),dialog=document.createElement('dialog'),modal=document.createElement('dialog')
 document.body.append(dialog,modal);dialog.id='edgeEdit';modal.id='edgeList'
 const shadow=root.attachShadow({mode:'open'}),$=s=>shadow.querySelector(s)
-shadow.innerHTML='<link rel="stylesheet" href="edge-report.css"><div class="flex toolbar"><button class="link" id="toggleFilters" aria-expanded="false">Filter ＋</button><select id="scope" aria-label="Planvergleich"><option value="all">Vorschau inkl. Schätzungen</option><option value="strict">Nur bestätigt ohne Schätzungen</option></select><select id="currency" aria-label="Währung"></select></div><div class="flex" hidden id="filters"></div><div id="view"></div>'
+shadow.innerHTML='<link rel="stylesheet" href="edge-report.css"><div class="flex toolbar"><button class="link" id="toggleFilters" aria-expanded="false">Filter ＋</button><select id="scope" aria-label="Planvergleich"><option value="all">Vorschau</option><option value="strict">Bestätigt · manuell oder berechnet</option></select><select id="currency" aria-label="Währung"></select></div><div class="flex" hidden id="filters"></div><div id="view"></div>'
 const month=document.querySelector('#psychMonth'),months='Jan Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez'.split(' ')
 let year,rows=[],ready=false,pending,hidden=false,trades=[],skips=[],currency=''
 const currencyKey='journal.edge.currency'
@@ -76,7 +76,7 @@ function paint(){
  groups=[]
  const filter=t=>fs.every(k=>!$('#'+k).value||$('#'+k).value===t[k]),period=t=>month.value<0||t.m==month.value
  const base=trades.filter(filter),a=base.filter(period),yes=a.filter(t=>t.edge),no=a.filter(t=>t.edge===false),n=yes.length+no.length,all=base.filter(t=>t.edge!==null&&Number.isFinite(t.a)&&Number.isFinite(t.p)&&(preview||(t.ok&&!t.estimate))),b=all.filter(period),s=skips.filter(filter).filter(period),done=s.filter(t=>t.ok&&!t.estimate),total=sum(b,cost),delta=sum(b,net)
- const drafts=b.filter(t=>!t.ok),estimates=b.filter(t=>t.estimate)
+ const drafts=b.filter(t=>!t.ok)
  const byMonth=(v,f)=>months.map((_,i)=>f(v.filter(t=>t.m===i)))
  const fy=yes.filter(t=>Number.isFinite(t.a)),fn=no.filter(t=>Number.isFinite(t.a))
  const wins=v=>v.filter(t=>t.a>0),pnl=v=>sum(v,t=>t.a),pf=v=>{let l=-pnl(v.filter(t=>t.a<0));return l?(pnl(wins(v))/l).toFixed(2):'–'}
@@ -96,23 +96,23 @@ function paint(){
  ${month.value<0?timeline(byMonth(base,v=>v.some(t=>t.edge!==null)?100*v.filter(t=>t.edge).length/v.filter(t=>t.edge!==null).length:null),'Edge-Treue','--a','%'):''}</section>
  <section id="cost"><div class="flex"><h2>Was haben mich Fehler gekostet?</h2>${cases(a.filter(t=>!t.ok),'Zu prüfen')}</div>
 
- ${b.length?`<p>${preview?"Vorschau":"Bestätigt ohne Schätzungen"} · ${b.length} Trades${preview?" · "+drafts.length+" vorläufig · "+estimates.length+" geschätzt":""}</p>
+ ${b.length?`<p>${preview?"Vorschau":"Bestätigt · manuell oder berechnet"} · ${b.length} Trades${preview?" · "+drafts.length+" vorläufig":""}</p>
  <div class="comparison">${track(actual,'Tatsächliches Ergebnis','real')}${track(plan,'Nach Plan · hypothetisch','model')}</div>
  <div class="gap"><strong>${money(Math.abs(delta))}</strong> ${delta>0?'mehr wären nach Plan möglich gewesen.':delta<0?'mehr hast du tatsächlich erzielt.':'Unterschied zum Plan.'}</div>
  <div class="ledger"><div><span>Vermeidbare Verluste</span><b>${money(sum(b,loss))}</b></div><div><span>Entgangene Gewinne</span><b>${money(sum(b,miss))}</b></div><div><span>Fehlerkosten gesamt</span><b class="red">${money(total)}</b></div></div>
  <div class="offset">Davon abgezogen werden <b>${money(benefit)}</b> aus Abweichungen, die dir Geld eingebracht haben.</div>`:'<p>Kein Vergleich für diese Auswahl.</p>'}
- <div class="flex">${cases(b.filter(t=>t.ok),"Bestätigt")}${preview?cases(drafts,"Vorläufig")+cases(estimates,"Davon geschätzt "+money(sum(estimates,cost))):""}</div>
+ <div class="flex">${cases(b.filter(t=>t.ok),"Bestätigt")}${preview?cases(drafts,"Vorläufig"):""}</div>
  <h2 style="margin-top:32px">Teuerste Handelsfehler</h2>
  ${ranks.map(({name,v})=>'<button class="expense" onclick="edgeDesk.list('+(groups.push([v,name,false])-1)+')"><span>'+esc(name)+'<sub>'+v.length+' Fälle · Ø '+money(sum(v,cost)/v.length)+'</sub></span><i style="width:'+sum(v,cost)*100/sum(ranks[0].v,cost)+'%"></i><b>'+money(sum(v,cost))+' ›</b></button>').join('')||'Keine Kosten für diese Auswahl'}
  ${month.value<0?'<div class="dual">'+timeline(byMonth(all,v=>v.length?sum(v,cost):null),'Fehlerkosten · '+esc(currency),'--red')+timeline(byMonth(all,v=>v.length?sum(v,net):null),'Nettonachteil · '+esc(currency),'--blue')+'</div>':''}</section>
  <section id="skip"><div class="flex"><h2>Ausgelassene Setups</h2><button onclick="edgeDesk.setup()">+ Setup</button></div>
- <div class="split"><div><div class="big">${done.length?money(sk):'–'}</div>Hypothetisches Netto · ${pct(w.length,done.length)} Treffer<br>${cases(done,'Abgeschlossen',true)}　${cases(s.filter(t=>t.ok&&t.estimate),'Schätzungen',true)}　${cases(s.filter(t=>!t.ok),'Offen',true)}</div>
+ <div class="split"><div><div class="big">${done.length?money(sk):'–'}</div>Hypothetisches Netto · ${pct(w.length,done.length)} Treffer<br>${cases(done,'Abgeschlossen',true)}　${cases(s.filter(t=>!t.ok),'Offen',true)}</div>
  <div>${line(cases(w,'Entgangene Gewinne',true),money(sum(w,t=>t.p)))}${line(cases(l,'Vermiedene Verluste',true),money(-sum(l,t=>t.p)))}</div></div>
  <div class="dots">${s.map(t=>'<button onclick="edgeDesk.setup('+skips.indexOf(t)+')" style="--c:'+(!t.ok?'#93a2a4':t.p>0?'var(--a)':'var(--red)')+'">'+esc(t.symbol)+'<b>'+(t.ok?money(t.p):'Offen')+'</b></button>').join('')}</div>
  <div class="flex">${[...new Set(s.map(t=>t.reason))].map(k=>cases(s.filter(t=>t.reason===k),esc(k)+' · '+money(sum(done.filter(t=>t.reason===k),t=>t.p)),true)).join('')}</div></section>`
  const inside=b.filter(t=>t.edge===true),outside=b.filter(t=>t.edge===false)
  const execution=inside.filter(t=>t.k!==0),changed=execution.length+outside.length
- const insight=preview&&b.length?['Vorschau mit '+drafts.length+' vorläufigen Vergleichen und '+estimates.length+' Schätzungen.']:[]
+ const insight=preview&&b.length?['Vorschau mit '+drafts.length+' vorläufigen Vergleichen.']:[]
  if(n)insight.push(yes.length+' von '+n+' bewerteten Einstiegen lagen in deinem Edge.')
  if(inside.length)insight.push('Bei '+execution.length+' von '+inside.length+' verglichenen Trades innerhalb deines Edges hast du Ausführungsfehler festgehalten.')
  if(b.length)insight.push('Bei den '+b.length+' verglichenen Trades insgesamt lag das tatsächliche Netto '+(delta?money(Math.abs(delta))+(delta>0?' unter':' über')+' dem Planvergleich.':'gleichauf mit dem Planvergleich.'))
