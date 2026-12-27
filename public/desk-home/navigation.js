@@ -134,3 +134,41 @@ document.addEventListener('keydown',e=>{
 })
 history.scrollRestoration='manual'
 adapt();nav()
+
+function showTutorial(){
+  display('Dein erster Tag im Desk')
+  panel.scrollTop=0
+  textLine('Hier hältst du fest, was du vorhattest, was du tatsächlich gehandelt hast und was du daraus lernst. Ein Eintrag im Desk löst keine Order aus.')
+  textLine('Fang mit dem Daily Sheet an. Hast du schon einen Trade gemacht? Dann geh direkt zu „Trades“ und ergänze danach im Journal, wie du entschieden hast.')
+  textLine('Daten sparen','h3')
+  textLine('Beim Öffnen und Aktualisieren lädt der Desk Bilder und Daten. Sobald du fertig bist, warte auf die Speicherbestätigung und schließe den Tab oder die App ganz. Lass sie nicht im Hintergrund offen.')
+  textLine('Was mache ich wo?','h3')
+  const pages=[
+    'Im Kalender siehst du, an welchen Tagen du etwas eingetragen hast. Wähle einen Tag für die Details. Die Aktivität zählt Einträge über alle Depots hinweg.',
+    'Halte vor dem Handel fest, wie du dich heute fühlst. So kannst du später nachsehen, wie du in den Tag gestartet bist.',
+    'Mit „+ Aktie hinzufügen“ merkst du dir einen Wert, den du beobachten willst. Hier kannst du Ideen sammeln, bevor du einen konkreten Trade planst.',
+    'Prüfe zuerst das Depot. Trage für deinen Plan Einstieg, Stopp und Ziel ein. Ergänze nach der Ausführung die tatsächlichen Kurse und beim Abschluss den Ausstieg.',
+    'Hier sammelst du Kursbewegungen für deine Wellenanalyse. Vergleiche, wie weit ähnliche Bewegungen liefen und wo sie drehten. Du kannst diesen Bereich am Anfang überspringen.',
+    'Wähle den passenden Trade und beschreibe deine Entscheidung. Was lief nach Plan, was würdest du anders machen? Eine ausgelassene Gelegenheit kannst du getrennt als ausgelassenes Setup festhalten.',
+    'Wähle einen Zeitraum und prüfe, wie sich dein Kapital entwickelt hat. Vergleiche die Trefferquote mit dem Nettoergebnis. Viele kleine Gewinne können durch einen großen Verlust aufgezehrt werden.',
+    'Hier findest du ältere Einträge wieder. Grenze die Suche ein und öffne den gesuchten Eintrag, wenn du eine frühere Entscheidung nachlesen möchtest.'
+  ]
+  pages.forEach((description,i)=>{
+    const row=textLine('','details')
+    row.className='tutorial-page'
+    const label=document.createElement('summary')
+    label.textContent=names[i]
+    const body=document.createElement('p')
+    body.textContent=description
+    row.append(label,body)
+  })
+  textLine('Über „Tutorial“ in der Seitenleiste der Startseite kannst du diese Anleitung jederzeit nachlesen.')
+  textLine('Zum Desk','button').onclick=()=>panel.close()
+}
+$('#tutorial').onclick=showTutorial
+const fromGift=window.parent.location.hash==='#tutorial'
+if(fromGift||pref('tutorialSeen')===null){
+  showTutorial()
+  pref('tutorialSeen','1')
+  if(fromGift)window.parent.history.replaceState(window.parent.history.state,'',window.parent.location.pathname+window.parent.location.search)
+}

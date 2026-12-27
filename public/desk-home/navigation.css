@@ -38,3 +38,13 @@ desk-overview{display:block}
 @media(max-width:1050px){body:not(.closed){overflow:hidden}}
 @media(prefers-reduced-motion:no-preference){#stage>iframe,desk-overview.returning:not([hidden]){animation:appear .25s ease-out}}
 @keyframes appear{from{opacity:0}to{opacity:1}}
+
+#tutorial,.tutorial-page summary:hover{color:var(--a)}
+#panel:has(.tutorial-page) h2{font:normal clamp(26px,4vw,36px)/1.1 Georgia,serif}
+#panel:has(.tutorial-page) h3{margin:22px 0 0;font-size:17px}
+.tutorial-page{border-bottom:1px solid var(--edge)}
+.tutorial-page summary{cursor:pointer;padding:13px 0}
+.tutorial-page summary::marker{color:var(--a)}
+.tutorial-page p{margin:0 0 16px}
+.tutorial-page ~ button{background:var(--a);color:#071615;font-weight:600;justify-content:center;width:100%}
+#panel .tutorial-page ~ button:hover{background:white}
