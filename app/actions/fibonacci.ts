@@ -9,7 +9,8 @@ import { stock, fibonacciObservation as collectionObservation } from "@/lib/db/s
 import { eq, asc, and, sql } from "drizzle-orm";
 import { loadTradeCoverage, loadMetricSamples } from "@/lib/research-metrics-service";
 import { listHistory } from "@/lib/fibonacci-history-service";
-import { listFib, saveFib } from "@/lib/fibonacci-service";
+import {waveScope} from '@/lib/wave-sharing'
+import { listFib, saveCollectionWave } from "@/lib/fibonacci-service";
 import { fibStats } from "@/lib/fibonacci";
 import { fibonacciReadModel } from "@/lib/fibonacci-read-model";
 import { ApiError, uuidId } from "@/lib/assistant-api";
@@ -57,8 +58,8 @@ export async function saveFibonacci(
 ) {
   const userId = await owner();
   try {
-    const row = await saveFib(userId, uuidId(id), input, version);
-    const reread = (await listFib(userId,row.stockId,row.id))[0];
+    const row = await saveCollectionWave(userId, uuidId(id), input, version);
+    const reread = (await listFib(userId,row.stockId,row.id,true))[0];
     if (!reread) throw new Error("Rücklesen der Beobachtung fehlgeschlagen.");
     const coverage = compact ? undefined : fibStats([reread],reread.measurementKind).coverage;
     if (!compact) {
@@ -68,7 +69,7 @@ export async function saveFibonacci(
     revalidatePath("/tracking");
     revalidatePath(`/stock/${row.stockId}`);
     }
-    const collectionCounts=compact?(await db.select({total:sql<number>`count(*)::int`,retracements:sql<number>`count(*) filter(where ${collectionObservation.measurementKind}='retracement')::int`,expansions:sql<number>`count(*) filter(where ${collectionObservation.measurementKind}='expansion')::int`}).from(collectionObservation).innerJoin(stock,and(eq(stock.id,collectionObservation.stockId),eq(stock.userId,userId))).where(eq(collectionObservation.userId,userId)))[0]:undefined;
+    const collectionCounts=compact?(await db.select({total:sql<number>`count(*)::int`,retracements:sql<number>`count(*) filter(where ${collectionObservation.measurementKind}='retracement')::int`,expansions:sql<number>`count(*) filter(where ${collectionObservation.measurementKind}='expansion')::int`}).from(collectionObservation).innerJoin(stock,and(eq(stock.id,collectionObservation.stockId),eq(stock.userId,collectionObservation.userId))).where(waveScope(userId)))[0]:undefined;
     return { ok: true as const, row: reread, coverage, collectionCounts, createdAt:row.createdAt };
   } catch (e) {
     if (e instanceof ApiError) return { ok: false as const, error: e.message };

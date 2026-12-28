@@ -302,6 +302,7 @@ beforeAll(async () => {
   await marketPg.exec(readFileSync(new URL('../drizzle-market/0001_market.sql',import.meta.url),'utf8'));
   state.database = drizzle(pg, { schema, logger: {logQuery(sql,params){egressQueries.push({sql,params})}} });
   await pg.exec(`CREATE TABLE "user" (id text PRIMARY KEY);INSERT INTO "user" VALUES ('owner'),('other');
+ ${readFileSync(new URL('../scripts/desk-wave-pair.sql',import.meta.url),'utf8')}
  CREATE TABLE stock(id serial PRIMARY KEY,"userId" text NOT NULL,name text NOT NULL,ticker text NOT NULL,market text NOT NULL);
  INSERT INTO stock VALUES (1,'owner','Synthetic stock','TEST','aktien'),(2,'other','Foreign','FOREIGN','krypto');
  CREATE TABLE trade(id integer PRIMARY KEY,"userId" text,"stockId" integer,status text DEFAULT 'geplant',direction text DEFAULT 'long',"elliottWaveCount" text,"waveDegree" text,notes text,"planContext" text,"riskRewardRatio" double precision);

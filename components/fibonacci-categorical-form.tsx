@@ -221,14 +221,14 @@ function CategoricalFibEntry({
           <FieldSet>
             <FieldLegend>1 · Kerndaten der Welle</FieldLegend>
             <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <InstrumentPicker
+              {existing?.sharedByPartner ? <p>{existing.ticker} · Gemeinsame Welle</p> : <InstrumentPicker
                 instruments={instruments}
                 value={form.stockId}
                 disabled={pending}
                 onChange={(v) => {
                   setForm((p) => ({ ...p, stockId: v, tradeId: "none" }));
                 }}
-              />
+              />}
               <Choice
                 label="Welle"
                 value={evidence.waveVariant ?? form.wave}
@@ -493,7 +493,7 @@ function CategoricalFibEntry({
             )}
             </FieldGroup></details>}
           </FieldSet>
-          <details onToggle={event=>setLinksOpen(event.currentTarget.open)}>
+          {!existing?.sharedByPartner && <details onToggle={event=>setLinksOpen(event.currentTarget.open)}>
               <summary className="cursor-pointer text-sm font-medium">
               5 · Optionale Ergänzungen{(form.note || form.sourceRef || form.tradeId !== "none" || evidence.parentId || form.tradability !== "unbekannt" || form.hypotheticalOutcome !== "unbekannt" || form.actualOutcome !== "unbekannt") ? " · Angaben vorhanden" : ""}
             </summary>
@@ -563,7 +563,7 @@ function CategoricalFibEntry({
                 </FieldDescription>
               )}
             </FieldGroup>
-          </details>
+          </details>}
         </fieldset>
       </div>
       {error && (

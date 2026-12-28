@@ -296,6 +296,7 @@ beforeAll(async () => {
   pg = new PGlite();
   state.database = drizzle(pg, { schema, logger: {logQuery(sql,params){egressQueries.push({sql,params})}} });
   await pg.exec(`CREATE TABLE "user" (id text PRIMARY KEY);INSERT INTO "user" VALUES ('owner'),('other');
+ ${readFileSync(new URL('../scripts/desk-wave-pair.sql',import.meta.url),'utf8')}
  CREATE TABLE stock(id serial PRIMARY KEY,"userId" text NOT NULL,name text NOT NULL,ticker text NOT NULL,market text NOT NULL);
  INSERT INTO stock VALUES (1,'owner','Synthetic stock','TEST','aktien'),(2,'other','Foreign','FOREIGN','krypto');
  CREATE TABLE trade(id integer PRIMARY KEY,"userId" text,"stockId" integer,status text DEFAULT 'geplant',direction text DEFAULT 'long',"elliottWaveCount" text,"waveDegree" text,notes text,"planContext" text,"riskRewardRatio" double precision);
@@ -1001,3 +1002,32 @@ it('Phase3 compact filters, targeted details and negative authorization cases',a
  try{expect((await GET(request('?view=compact',tokens.read))).status).toBe(403);}
  finally{await pg.query('UPDATE assistant_api_token SET scopes=$2 WHERE "tokenHash"=$1',[hashToken(tokens.read),'["trades:read"]']);}
 });
+
+it('shares only wave data, checks membership and rejects stale corrections',async()=>{
+ const id=crypto.randomUUID(), second=crypto.randomUUID()
+ await saveFib('owner',id,{...input,tradeId:10})
+ await saveFib('other',second,{...input,stockId:2})
+ expect((await collectionPage()).total).toBe(1)
+ await pg.exec("insert into desk_wave_pair(host_id,guest_id) values ('owner','other')")
+ try {
+ const {saveCollectionWave}=await import('./fibonacci-service')
+ expect((await collectionPage()).total).toBe(2)
+ const charts=await import('@/app/desk-data/waves/route')
+ await pg.exec('alter table stock add column if not exists "watchlistSection" text')
+ const data=await (await charts.GET(new Request('https://localhost/desk-data/waves?year=2026'))).json()
+ expect(data.rows).toHaveLength(2)
+ expect(JSON.stringify(data)).not.toContain('Synthetic source')
+ expect((await collectionPage('Synthetic source')).matched).toBe(1)
+ expect(await listFib('other',undefined,undefined,true)).toHaveLength(2)
+ expect(await listFib('third',undefined,undefined,true)).toHaveLength(0)
+ expect(await listFib('other')).toHaveLength(1)
+ expect(await collectionDetail(second)).toMatchObject({note:'',sharedByPartner:true})
+ await expect(saveCollectionWave('third',id,input,1)).rejects.toMatchObject({status:404})
+ await saveCollectionWave('other',id,{...input,tradeId:20,note:'bad',wave:'A'},1)
+ expect(await getFib('owner',id)).toMatchObject({tradeId:10,note:input.note,version:2,wave:'A'})
+ await expect(saveCollectionWave('other',id,input,1)).rejects.toMatchObject({status:409})
+ expect((await saveFibonacci(second,input,1,true)).ok).toBe(true)
+ expect((await getFib('other',second)).version).toBe(2)
+ } finally {await pg.exec('delete from desk_wave_pair')}
+ expect((await collectionPage()).total).toBe(1)
+})

@@ -1,3 +1,4 @@
+import { waveScope, partnerScope } from "./wave-sharing";
 import { residenceConflict, reversalConflict } from "./fibonacci-duration-compatibility";
 import { hierarchyError } from "./fibonacci-hierarchy";
 import { isDeepStrictEqual } from "node:util";
@@ -26,6 +27,7 @@ export async function listFib(
   userId: string,
   stockId?: number,
   observationId?: string,
+  shared = false,
 ): Promise<FibObservation[]> {
   const rows = await db
     .select({
@@ -37,11 +39,11 @@ export async function listFib(
     .from(observation)
     .innerJoin(
       stock,
-      and(eq(stock.id, observation.stockId), eq(stock.userId, userId)),
+      and(eq(stock.id, observation.stockId), eq(stock.userId, observation.userId)),
     )
     .where(
       and(
-        eq(observation.userId, userId),
+        shared ? waveScope(userId) : eq(observation.userId, userId),
         stockId ? eq(observation.stockId, stockId) : undefined,
         observationId ? eq(observation.id, observationId) : undefined,
       ),
@@ -53,6 +55,9 @@ export async function listFib(
     );
   return rows.map(({ observation: row, ...instrument }) => {
     const { userId: _, createdAt: __, updatedAt: ___, ...data } = row;
+    if(row.userId!==userId) return {...data,...instrument,sharedByPartner:true,
+      tradeId:null,historyId:null,note:"",actualOutcome:"unbekannt" as const,
+      sourceKey:null,sourceRef:null,contextId:null,evidence:{...data.evidence,provenance:null}};
     return { ...data, ...instrument };
   });
 }
@@ -66,17 +71,35 @@ export async function getFib(userId: string, id: string) {
   const { userId: _, ...result } = row;
   return result;
 }
+export async function saveCollectionWave(actor:string,id:string,input:Record<string,unknown>,version?:number){
+  if(version===undefined) return saveFib(actor,id,input);
+  const [record]=await db.select({owner:observation.userId}).from(observation)
+    .where(and(eq(observation.id,id),waveScope(actor)));
+  if(!record) throw new ApiError(404,"Welle nicht gefunden.");
+  if(record.owner===actor) return saveFib(actor,id,input,version);
+  try {return await saveFib(record.owner,id,input,version,actor)}
+  catch(e){if(e instanceof ApiError && e.status===409) throw new ApiError(409,"Welle wurde geändert. Bitte neu laden.");
+    throw new ApiError(422,"Korrektur nicht möglich. Bitte Wellenangaben prüfen und neu laden.");}
+}
 export async function saveFib(
   userId: string,
   id: string,
   raw: Record<string, unknown>,
   version?: number,
+  deskActor?: string,
 ) {
   let merged = raw;
   let previousDurationPair: unknown;
   let previousReversalPair: unknown;
   if (version !== undefined) {
     const previous = await getFib(userId, id);
+    if(deskActor){
+      const evidence = {...(raw.evidence as object),provenance:previous.evidence.provenance ?? null,
+        parentId:previous.evidence.parentId ?? null};
+      merged = raw = {...raw,stockId:previous.stockId,contextId:previous.contextId,
+        tradeId:previous.tradeId,historyId:previous.historyId,actualOutcome:previous.actualOutcome,
+        note:previous.note,sourceKey:previous.sourceKey,sourceRef:previous.sourceRef,evidence};
+    }
     previousDurationPair = [previous.evidence?.durations?.residence, previous.evidence?.targetZoneResidence];
     previousReversalPair = [previous.evidence?.durations?.reversal, previous.evidence?.targetZoneReversal];
     // Legacy full-replacement clients keep new metadata they do not know about.
@@ -224,6 +247,7 @@ export async function saveFib(
           eq(observation.id, id),
           eq(observation.userId, userId),
           eq(observation.version, version),
+          deskActor ? partnerScope(deskActor) : undefined,
         ),
       )
       .returning({ id: observation.id });

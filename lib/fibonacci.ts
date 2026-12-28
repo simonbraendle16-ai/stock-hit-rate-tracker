@@ -137,6 +137,7 @@ export type FibInput = {
     "unbekannt" | "gewinn" | "verlust" | "breakeven" | "ausgelassen";
 };
 export type FibObservation = FibInput & {
+  sharedByPartner?: boolean;
   id: string;
   version: number;
   ticker: string;

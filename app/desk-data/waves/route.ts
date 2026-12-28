@@ -1,3 +1,4 @@
+import {waveScope} from '@/lib/wave-sharing'
 import { auth } from '@/lib/auth'
 import { headers } from 'next/headers'
 import { db } from '@/lib/db'
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
     .select({
       ticker: stock.ticker,
       market: stock.market,
-      section: stock.watchlistSection,
+      section: sql<string|null>`case when exists(select 1 from desk_wave_pair where host_id=${owner} or guest_id=${owner}) then null else ${stock.watchlistSection} end`,
       wave: observation.wave,
       degree: observation.degree,
       timeframe: observation.timeframe,
@@ -29,8 +30,8 @@ export async function GET(request: Request) {
       parentId: sql<string | null>`${observation.evidence} ->> 'parentId'`,
     })
     .from(observation)
-    .innerJoin(stock, and(eq(stock.id, observation.stockId), eq(stock.userId, owner)))
-    .where(eq(observation.userId, owner))
+    .innerJoin(stock, and(eq(stock.id, observation.stockId), eq(stock.userId, observation.userId)))
+    .where(waveScope(owner))
     .orderBy(sql`${observation.observedOn} desc`)
   const current = day().slice(0, 4)
   const years = [
