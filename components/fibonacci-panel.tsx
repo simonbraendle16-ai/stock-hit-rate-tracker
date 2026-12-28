@@ -165,6 +165,12 @@ export function FibonacciPanel({
     if (current[index].version > row.version) return current;
     return current.map(item => item.id === row.id ? row : item);
   });
+  const searchInstruments = useMemo(() => {
+    const all = new Map(instruments.map(i => [i.id, i]));
+    for (const row of observations) if (row.sharedByPartner)
+      all.set(row.stockId, {id:row.stockId,name:row.name,ticker:row.ticker,market:row.market});
+    return [...all.values()];
+  }, [instruments, observations]);
   const searchId = useId();
   const queryId = useId();
   const {view,setView,loaded,detail:openDetail,restoreDetailFocus,perspective:changePerspective} = useFibonacciLocation(stockId);
@@ -184,10 +190,10 @@ export function FibonacciPanel({
   const [searchMessage, setSearchMessage] = useState("");
   const [editing, setEditing] = useState<FibObservation | null>(null);
   const [open,setOpen] = useState(false);
-  const interpretation = useMemo(()=>interpretFibSearch(query,instruments,filters,resolutions),[query,instruments,filters,resolutions]);
+  const interpretation = useMemo(()=>interpretFibSearch(query,searchInstruments,filters,resolutions),[query,searchInstruments,filters,resolutions]);
   const searchPending = !loaded || !!view.error || !!query.trim();
   // The same full-population pipeline powers API, table, statistics and CSV.
-  const result = useMemo(()=>researchResult(observations,instruments,{...request,query:"",resolutions:{}}),[observations,instruments,request]);
+  const result = useMemo(()=>researchResult(observations,searchInstruments,{...request,query:"",resolutions:{}}),[observations,searchInstruments,request]);
   const filtered = result.selected;
   const panorama = useMemo(() => panoramaModel(filtered, filters.measurementKind), [filtered, filters.measurementKind]);
   const durationView = useMemo(() => researchTimeModel(filtered), [filtered]);
@@ -219,7 +225,7 @@ export function FibonacciPanel({
       filters.measurementKind,
     ),
   }));
-  const groups = instruments
+  const groups = searchInstruments
     .map((i) => ({
       instrument: i,
       stats: fibStats(
@@ -277,7 +283,7 @@ export function FibonacciPanel({
         observations={observations}
         trades={tradeCoverage}
         instruments={instruments}
-        stockId={stockId || filters.stockId}
+        stockId={stockId || instruments.find(i=>i.id===filters.stockId)?.id}
         existing={null}
         defaults={filters}
         close={() => {
@@ -330,7 +336,7 @@ export function FibonacciPanel({
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div aria-label="Aktive Auswahl" className="flex flex-wrap gap-2">
-            {Object.entries(filters).filter(([key,value])=>value !== undefined && value !== '' && ['stockId','wave','waveVariant','waveLabelScope','measurementKind','from','to','timeBasis','structure','degree','timeframe','levelFrom','levelTo','levelMeaning'].includes(key)).map(([key,value])=><Badge key={key} variant="secondary">{describeSearchCriterion({key,value:String(value)},instruments)}</Badge>)}
+            {Object.entries(filters).filter(([key,value])=>value !== undefined && value !== '' && ['stockId','wave','waveVariant','waveLabelScope','measurementKind','from','to','timeBasis','structure','degree','timeframe','levelFrom','levelTo','levelMeaning'].includes(key)).map(([key,value])=><Badge key={key} variant="secondary">{describeSearchCriterion({key,value:String(value)},searchInstruments)}</Badge>)}
           </div>
           {!loaded && <p role="status">Auswahl wird geladen.</p>}
           <FieldGroup>
@@ -383,7 +389,7 @@ export function FibonacciPanel({
                 label="Instrument"
                 value={String(filters.stockId || "")}
                 onChange={(v) => set("stockId", v)}
-                options={instruments.map((i) => ({
+                options={searchInstruments.map((i) => ({
                   value: String(i.id),
                   label: `${i.ticker} · ${i.name}`,
                 }))}
@@ -1064,7 +1070,7 @@ export function FibonacciPanel({
         <TabsContent value="history" className="min-w-0">
           <FibonacciHistoryPanel
             key={stockId || filters.stockId || "all"}
-            stockId={stockId || filters.stockId}
+            stockId={stockId || instruments.find(i=>i.id===filters.stockId)?.id}
             histories={histories}
           />
         </TabsContent>
@@ -1131,7 +1137,7 @@ export function FibonacciPanel({
               observations={observations}
               trades={tradeCoverage}
               instruments={instruments}
-              stockId={stockId || filters.stockId}
+              stockId={stockId || instruments.find(i=>i.id===filters.stockId)?.id}
               existing={editing}
               defaults={filters}
               close={() => setOpen(false)}

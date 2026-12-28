@@ -12,7 +12,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import { readFileSync, writeFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 vi.mock("next/headers",()=>({headers:async()=>new Headers()}));
-vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: async () => ({ user: { id: "owner" } }) } } }));
+const sessionActor=vi.hoisted(()=>({id:"owner"}))
+vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: async () => ({ user: sessionActor }) } } }));
 const marketCalls = vi.hoisted(() => ({ candles: vi.fn(), quotes: vi.fn() }));
 vi.mock('@/lib/market-data/cached', () => ({ getCachedCandles: marketCalls.candles, getCachedCloses: marketCalls.candles }));
 vi.mock('@/lib/market-data/sync', () => ({ refreshQuotesIfStale: marketCalls.quotes, runSymbolSync: marketCalls.quotes }));
@@ -1016,6 +1017,16 @@ it('shares only wave data, checks membership and rejects stale corrections',asyn
  await pg.exec('alter table stock add column if not exists "watchlistSection" text')
  const data=await (await charts.GET(new Request('https://localhost/desk-data/waves?year=2026'))).json()
  expect(data.rows).toHaveLength(2)
+ const {getFibonacciData}=await import('@/app/actions/fibonacci')
+ for(const actor of ['other','owner','third']){
+   sessionActor.id=actor
+   const expected=actor==='third'?[]:[id,second].sort()
+   expect((await collectionPage()).items.map(r=>r.id).sort()).toEqual(expected)
+   expect((await getFibonacciData()).observations.map(r=>r.id).sort()).toEqual(expected)
+   const stats=await (await charts.GET(new Request('https://localhost/desk-data/waves?year=2026'))).json()
+   expect(stats.rows).toEqual(actor==='third'?[]:data.rows)
+ }
+ sessionActor.id='owner'
  expect(JSON.stringify(data)).not.toContain('Synthetic source')
  expect((await collectionPage('Synthetic source')).matched).toBe(1)
  expect(await listFib('other',undefined,undefined,true)).toHaveLength(2)
@@ -1028,6 +1039,6 @@ it('shares only wave data, checks membership and rejects stale corrections',asyn
  await expect(saveCollectionWave('other',id,input,1)).rejects.toMatchObject({status:409})
  expect((await saveFibonacci(second,input,1,true)).ok).toBe(true)
  expect((await getFib('other',second)).version).toBe(2)
- } finally {await pg.exec('delete from desk_wave_pair')}
+ } finally {sessionActor.id='owner';await pg.exec('delete from desk_wave_pair')}
  expect((await collectionPage()).total).toBe(1)
 })

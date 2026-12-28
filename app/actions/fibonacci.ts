@@ -22,7 +22,7 @@ async function owner() {
 export async function getFibonacciData(stockId?: number, queryString?: string) {
   const userId = await owner();
   const [observations, instruments] = await Promise.all([
-    listFib(userId, stockId),
+    listFib(userId, stockId, undefined, stockId === undefined),
     db
       .select({
         id: stock.id,
