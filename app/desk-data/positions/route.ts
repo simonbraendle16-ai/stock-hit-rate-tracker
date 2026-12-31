@@ -1,3 +1,4 @@
+import { positionLevels } from '@/lib/position-levels'
 import { auth } from '@/lib/auth'
 import { headers } from 'next/headers'
 import { day } from '@/lib/reflection'
@@ -50,9 +51,9 @@ export async function GET(){
       lockedSize:t.investedAmount!=null||t.contracts!=null,
       currency:e?.currency??t.accountCurrency??'',quote:e?.currency??t.quoteCurrency??'',fx:e?1:frozenFxRate(t),
       price:snap?.price??null,pnl:snap?.pnl??null,asOf:snap?.at??null,
-      stop:manual?.stop??t.stopLoss??snap?.stop??null,target:manual?.target??t.takeProfit??snap?.target??null,
+      ...positionLevels(e,snap,manual,{stop:t.stopLoss,target:t.takeProfit}),
       manualStop:manual?.stop??null,manualTarget:manual?.target??null,
-      inferred:!!((snap?.stop&&!manual?.stop&&!t.stopLoss)||(snap?.target&&!manual?.target&&!t.takeProfit)),partial:manual?.partial??null,
+      partial:manual?.partial??null,
       strategy:manual?.strategy??t.strategy??'',note:manual?.note??(e?'':t.notes??''),
       steps:steps.map(s=>({price:s.price,pct:s.sharePct,done:s.executedAt})),
       events:history.map(h=>({type:h.type,at:h.at,price:h.price,qty:h.quantity})),
